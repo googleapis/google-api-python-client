@@ -1506,7 +1506,7 @@ class Resource(object):
             # base URL so the batch follows the universe domain, api_endpoint
             # and mTLS endpoint the same way every other request does.
             batch_uri = _fix_up_media_path_base_url(
-                "%s%s" % (rootDesc["rootUrl"], rootDesc.get("batchPath", "batch")),
+                f"{rootDesc['rootUrl']}{rootDesc.get('batchPath', 'batch')}",
                 self._baseUrl,
             )
 
