@@ -459,12 +459,12 @@
 "type": "string"
 },
 "requestId": {
-"description": "Optional. A unique identifier for this request. This request is only idempotent if a `request_id` is provided, i.e. if a request with the same `request_id` is received, then the previous result will be returned. The server will guarantee that for at least 60 minutes after the first request. The value must be a UUID (e.g., 123e4567-e89b-12d3-a456-426655440000). See github.com/google/uuid for more details.",
+"description": "Optional. A unique identifier for this request. This request is only idempotent if both `request_id` and `session_id` are provided. If a retry with the same `request_id` and `session_id` is received, then the previous result will be returned. The server will guarantee that for at least 60 minutes after the first request. If `request_id` is provided without `session_id`, the server generates a new `session_id` on each attempt, and retries with the same `request_id` will fail with `INVALID_ARGUMENT`. The value must be a UUID (e.g., 123e4567-e89b-12d3-a456-426655440000). See github.com/google/uuid for more details.",
 "location": "query",
 "type": "string"
 },
 "sessionId": {
-"description": "Optional. The ID to use for the session, which will become the final component of the resource name. If not provided, the server will generate a value for this field. When provided, this value must be between 4 and 63 characters, and match the following regex: ^a-z{2,61}[a-z0-9]$.",
+"description": "Optional. The ID to use for the session, which will become the final component of the resource name. If not provided, the server will generate a value for this field. To make the request idempotent when `request_id` is specified, callers must also provide `session_id` so that retries target the same resource name. When provided, this value must be between 4 and 63 characters, and match the following regex: ^a-z{2,61}[a-z0-9]$.",
 "location": "query",
 "type": "string"
 }
@@ -688,7 +688,7 @@
 }
 }
 },
-"revision": "20261019",
+"revision": "20261117",
 "rootUrl": "https://devicerun.googleapis.com/",
 "schemas": {
 "AllocationConfig": {
@@ -1420,6 +1420,21 @@
 },
 "type": "object"
 },
+"ClientInfo": {
+"description": "Information about the client which invoked the session.",
+"id": "ClientInfo",
+"properties": {
+"client": {
+"description": "Required. Client name, such as gcloud. Maximum string size is 64 bytes (UTF-8 encoded).",
+"type": "string"
+},
+"version": {
+"description": "Optional. Client version. Maximum string size is 64 bytes (UTF-8 encoded).",
+"type": "string"
+}
+},
+"type": "object"
+},
 "Date": {
 "description": "Represents a whole or partial calendar date, such as a birthday. The time of day and time zone are either specified elsewhere or are insignificant. The date is relative to the Gregorian Calendar. This can represent one of the following: * A full date, with non-zero year, month, and day values. * A month and day, with a zero year (for example, an anniversary). * A year on its own, with a zero month and a zero day. * A year and month, with a zero day (for example, a credit card expiration date). Related types: * google.type.TimeOfDay * google.type.DateTime * google.protobuf.Timestamp",
 "id": "Date",
@@ -1790,7 +1805,7 @@
 "type": "string"
 },
 "destinationPath": {
-"description": "Required. The destination path relative to the app sandbox, e.g. \"/Documents/file.txt\".",
+"description": "Required. The destination path relative to the app sandbox, e.g. \"/Documents/file.txt\". It must be in the app's \"/Documents\" directory or under \"/private/var/mobile/Media/\". This is the path of the pushed file, and missing parent directories are created. If the path is an existing directory, such as \"/Documents\", the file is placed in it under the file name of `source_file`. A trailing \"/\" does not create a directory: \"/Documents/foo/\" pushes the file to \"/Documents/foo\" unless that directory already exists.",
 "type": "string"
 },
 "sourceFile": {
@@ -2191,7 +2206,8 @@
 "FAILED",
 "ERROR",
 "TIMED_OUT",
-"CANCELLED"
+"CANCELLED",
+"SKIPPED"
 ],
 "enumDescriptions": [
 "Unknown result type.",
@@ -2199,7 +2215,8 @@
 "Finished but failed. It is usually caused by the user config, problematic test cases, or real bugs of their apps/platform under test.",
 "Unclassified error, can be caused by user config/tests/AUT, infra, or the tools that the infra is depending on.",
 "Test timeout.",
-"Test is aborted by user."
+"Test is aborted by user.",
+"Indicates that the session, job, or execution finished, but no test case was executed. For example, all test cases were filtered out, ignored, or skipped by assumptions, or uniform sharding assigned no test case to an execution. A job is `SKIPPED` only if all its executions are `SKIPPED`. A session is `SKIPPED` only if all its jobs are `SKIPPED`."
 ],
 "readOnly": true,
 "type": "string"
@@ -2290,6 +2307,10 @@
 "description": "SessionConfig is used to create a session.",
 "id": "SessionConfig",
 "properties": {
+"clientInfo": {
+"$ref": "ClientInfo",
+"description": "Optional. Information about the client which invoked the session."
+},
 "displayName": {
 "description": "Optional. User-settable, human-readable name for the session. Maximum size is 63 bytes when encoded as UTF-8. If set, must match regex: `^A-Za-z0-9*$`.",
 "type": "string"
@@ -2317,7 +2338,7 @@
 "id": "SessionConfigSessionNotificationConfig",
 "properties": {
 "pubsubTopic": {
-"description": "Optional. The Pub/Sub topics to which session events are published. Format: `projects/{project}/topics/{topic}`. See https://cloud.google.com/pubsub/docs/admin#topic_and_subscription_name_restrictions",
+"description": "Optional. The Pub/Sub topics to which session events are published. Format: `projects/{project}/topics/{topic}`. See https://cloud.google.com/pubsub/docs/admin#topic_and_subscription_name_restrictions Each published Pub/Sub message includes the following attributes: - `eventType`: The type of event (`JOB_ENDED` or `SESSION_ENDED`). - `payloadFormat`: The format of the `data` field (`JSON`). - `sessionName`: The resource name of the session, in the format `projects/{project}/locations/{location}/sessions/{session}`, where `{project}` is the project number. The `data` field contains a UTF-8 JSON payload corresponding to `eventType`: - `JOB_ENDED`: UTF-8 JSON representation of JobReport. - `SESSION_ENDED`: UTF-8 JSON representation of SessionReport.",
 "items": {
 "type": "string"
 },
