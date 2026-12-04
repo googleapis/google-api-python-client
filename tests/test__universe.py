@@ -20,6 +20,7 @@ import types
 import unittest
 from unittest import mock
 
+import google.api_core
 import google.api_core.client_options
 import google.auth.compute_engine
 import google.auth.credentials
@@ -53,8 +54,26 @@ def _load_universe_module_with_fallbacks():
         determine_domain=universe.determine_domain,
         compare_domains=universe.compare_domains,
     )
-    with mock.patch.dict("sys.modules", {"google.api_core.universe": legacy_universe}):
+    with mock.patch.dict(
+        "sys.modules", {"google.api_core.universe": legacy_universe}
+    ), mock.patch.object(google.api_core, "universe", legacy_universe, create=True):
         spec.loader.exec_module(module)
+    module.APICoreVersionError = _universe.APICoreVersionError
+    return module
+
+
+def _load_universe_module_without_universe():
+    """Load an isolated copy of ``_universe`` simulating ``google-api-core < 2.18.0``."""
+    spec = importlib.util.spec_from_file_location(
+        "_universe_no_universe_test", _universe.__file__
+    )
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(
+        "sys.modules", {"google.api_core.universe": None}
+    ), mock.patch.dict(google.api_core.__dict__):
+        google.api_core.__dict__.pop("universe", None)
+        spec.loader.exec_module(module)
+    module.APICoreVersionError = _universe.APICoreVersionError
     return module
 
 
@@ -130,7 +149,6 @@ class UniverseHelpersTest(unittest.TestCase):
         for fn in (
             _universe.resolve_client_universe,
             self.fallback_universe.resolve_client_universe,
-            _universe.resolve_universe_domain,
         ):
             self.assertEqual(fn(make_client_options()), expected)
 
@@ -156,7 +174,6 @@ class UniverseHelpersTest(unittest.TestCase):
         for fn in (
             _universe.resolve_client_universe,
             self.fallback_universe.resolve_client_universe,
-            _universe.resolve_universe_domain,
         ):
             with self.assertRaises(universe.EmptyUniverseError):
                 fn(make_client_options())
@@ -225,54 +242,57 @@ class UniverseHelpersTest(unittest.TestCase):
 class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
     FAKE_UNIVERSE = "foo.com"
 
+    @classmethod
+    def setUpClass(cls):
+        cls.legacy_universe = _load_universe_module_without_universe()
+
     def setUp(self):
         environ_patcher = mock.patch.dict("os.environ")
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
 
-        has_universe_patcher = mock.patch(
-            "googleapiclient._universe.HAS_UNIVERSE", False
-        )
-        has_universe_patcher.start()
-        self.addCleanup(has_universe_patcher.stop)
+    def test_has_universe_is_false(self):
+        self.assertFalse(self.legacy_universe.HAS_UNIVERSE)
 
-    def test_resolve_universe_domain_defaults_to_none(self):
-        self.assertIsNone(_universe.resolve_universe_domain())
-        self.assertIsNone(_universe.resolve_universe_domain({}))
+    def test_resolve_client_universe_defaults_to_none(self):
+        self.assertIsNone(self.legacy_universe.resolve_client_universe())
+        self.assertIsNone(self.legacy_universe.resolve_client_universe({}))
         self.assertIsNone(
-            _universe.resolve_universe_domain(
+            self.legacy_universe.resolve_client_universe(
                 google.api_core.client_options.ClientOptions()
             )
         )
         with mock.patch.dict(
             "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "googleapis.com"}
         ):
-            self.assertIsNone(_universe.resolve_universe_domain())
+            self.assertIsNone(self.legacy_universe.resolve_client_universe())
 
-    def test_resolve_universe_domain_raises_on_configured_universe(self):
+    def test_resolve_client_universe_raises_on_configured_universe(self):
         with mock.patch.dict(
             "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
         ):
             with self.assertRaises(_universe.APICoreVersionError):
-                _universe.resolve_universe_domain()
+                self.legacy_universe.resolve_client_universe()
         with self.assertRaises(_universe.APICoreVersionError):
-            _universe.resolve_universe_domain({"universe_domain": self.FAKE_UNIVERSE})
+            self.legacy_universe.resolve_client_universe(
+                {"universe_domain": self.FAKE_UNIVERSE}
+            )
         if hasattr(google.api_core.client_options.ClientOptions, "universe_domain"):
             with self.assertRaises(_universe.APICoreVersionError):
-                _universe.resolve_universe_domain(
+                self.legacy_universe.resolve_client_universe(
                     google.api_core.client_options.ClientOptions(
                         universe_domain=self.FAKE_UNIVERSE
                     )
                 )
 
     def test_check_api_core_compatible_with_credentials_universe(self):
-        _universe.check_api_core_compatible_with_credentials_universe(None)
-        _universe.check_api_core_compatible_with_credentials_universe(
+        self.legacy_universe.check_api_core_compatible_with_credentials_universe(None)
+        self.legacy_universe.check_api_core_compatible_with_credentials_universe(
             _make_credentials("googleapis.com")
         )
         with self.assertRaises(_universe.APICoreVersionError):
-            _universe.check_api_core_compatible_with_credentials_universe(
+            self.legacy_universe.check_api_core_compatible_with_credentials_universe(
                 _make_credentials(self.FAKE_UNIVERSE)
             )
 

@@ -289,7 +289,7 @@ def build(
 
     # Resolve the universe domain before any request is made, so that the
     # discovery document is retrieved from the same universe as the API.
-    universe_domain = _universe.resolve_universe_domain(client_options)
+    universe_domain = _universe.resolve_client_universe(client_options)
 
     if http is None:
         discovery_http = build_http()
@@ -585,7 +585,7 @@ def build_from_document(
 
     # If an API Endpoint is provided on client options, use that as the base URL
     base = urllib.parse.urljoin(service["rootUrl"], service["servicePath"])
-    universe_domain = _universe.resolve_universe_domain(client_options)
+    universe_domain = _universe.resolve_client_universe(client_options)
     if _universe.HAS_UNIVERSE:
         base = base.replace(universe.DEFAULT_UNIVERSE, universe_domain)
 

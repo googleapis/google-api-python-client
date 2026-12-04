@@ -27,6 +27,7 @@ __author__ = "jcgregorio@google.com (Joe Gregorio)"
 from collections import defaultdict
 import copy
 import datetime
+import importlib.util
 import io
 import itertools
 import json
@@ -38,6 +39,7 @@ import unittest
 from unittest import mock
 import urllib
 
+import google.api_core
 import google.api_core.exceptions
 from google.auth import __version__ as auth_version
 import google.auth.credentials
@@ -64,6 +66,7 @@ except ImportError:
     HAS_UNIVERSE = False
 
 from googleapiclient import _helpers as util
+from googleapiclient import _universe
 from googleapiclient.discovery import (
     DISCOVERY_URI,
     MEDIA_BODY_PARAMETER_DEFAULT_VALUE,
@@ -1664,17 +1667,31 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
 class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
     """Live discovery with a google-api-core version that predates universes."""
 
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "_universe_no_universe_discovery_test", _universe.__file__
+        )
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(
+            "sys.modules", {"google.api_core.universe": None}
+        ), mock.patch.dict(google.api_core.__dict__):
+            google.api_core.__dict__.pop("universe", None)
+            spec.loader.exec_module(module)
+        module.APICoreVersionError = APICoreVersionError
+        cls.legacy_universe = module
+
     def setUp(self):
         environ_patcher = mock.patch.dict("os.environ")
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
 
-        has_universe_patcher = mock.patch(
-            "googleapiclient._universe.HAS_UNIVERSE", False
+        universe_patcher = mock.patch(
+            "googleapiclient.discovery._universe", self.legacy_universe
         )
-        has_universe_patcher.start()
-        self.addCleanup(has_universe_patcher.stop)
+        universe_patcher.start()
+        self.addCleanup(universe_patcher.stop)
 
     def test_default_universe(self):
         credentials = _make_universe_credentials("googleapis.com")
