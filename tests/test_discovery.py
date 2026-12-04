@@ -1392,7 +1392,6 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
     """The live discovery document is retrieved from the client's universe."""
 
     FAKE_UNIVERSE = "foo.com"
-    V1_URI = "https://www.foo.com/discovery/v1/apis/zoo/v1/rest"
     V2_URI = "https://zoo.foo.com/$discovery/rest?version=v1"
 
     def setUp(self):
@@ -1415,12 +1414,7 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
         ]
     )
     def test_client_options_universe(self, _, make_client_options):
-        http = HttpMockSequence(
-            [
-                ({"status": "404"}, "Not found"),
-                ({"status": "200"}, read_datafile("zoo.json", "rb")),
-            ]
-        )
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
         zoo = build(
             "zoo",
             "v1",
@@ -1429,17 +1423,12 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
             client_options=make_client_options(self.FAKE_UNIVERSE),
             static_discovery=False,
         )
-        self.assertEqual(_requested_uris(http), [self.V1_URI, self.V2_URI])
+        self.assertEqual(_requested_uris(http), [self.V2_URI])
         self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
         self.assertEqual(zoo._baseUrl, "https://www.foo.com/zoo/v1/")
 
     def test_universe_env_var(self):
-        http = HttpMockSequence(
-            [
-                ({"status": "404"}, "Not found"),
-                ({"status": "200"}, read_datafile("zoo.json", "rb")),
-            ]
-        )
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
         with mock.patch.dict(
             "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
         ):
@@ -1450,7 +1439,7 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
                 cache_discovery=False,
                 static_discovery=False,
             )
-        self.assertEqual(_requested_uris(http), [self.V1_URI, self.V2_URI])
+        self.assertEqual(_requested_uris(http), [self.V2_URI])
         self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
 
     def test_client_options_universe_overrides_env_var(self):
@@ -1515,8 +1504,9 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
                 client_options={"universe_domain": self.FAKE_UNIVERSE},
                 static_discovery=False,
             )
-        self.assertEqual(exc_info.exception.uri, self.V1_URI + "?key=foo")
-        self.assertEqual(_requested_uris(http), [self.V1_URI + "?key=foo"])
+        assertUrisEqual(self, self.V2_URI + "&key=foo", exc_info.exception.uri)
+        self.assertEqual(len(http.request_sequence), 1)
+        assertUrisEqual(self, self.V2_URI + "&key=foo", _requested_uris(http)[0])
 
     def test_discovery_cache_is_keyed_by_universe(self):
         cache = mock.Mock(spec=Cache)
@@ -1530,8 +1520,8 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
             client_options={"universe_domain": self.FAKE_UNIVERSE},
             static_discovery=False,
         )
-        cache.get.assert_called_once_with(self.V1_URI)
-        cache.set.assert_called_once_with(self.V1_URI, mock.ANY)
+        cache.get.assert_called_once_with(self.V2_URI)
+        cache.set.assert_called_once_with(self.V2_URI, mock.ANY)
 
     def test_empty_universe_raises_before_discovery(self):
         http = HttpMockSequence([])
@@ -1569,7 +1559,7 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
             client_options={"universe_domain": self.FAKE_UNIVERSE},
             static_discovery=False,
         )
-        self.assertEqual(_requested_uris(http_mock), [self.V1_URI])
+        self.assertEqual(_requested_uris(http_mock), [self.V2_URI])
         self.assertTrue(zoo._validate_credentials())
 
     def test_http_credentials_in_default_universe(self):
@@ -1648,7 +1638,7 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
             client_options={"universe_domain": self.FAKE_UNIVERSE},
             static_discovery=False,
         )
-        self.assertEqual(_requested_uris(http_mock), [self.V1_URI])
+        self.assertEqual(_requested_uris(http_mock), [self.V2_URI])
         self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
 
     @unittest.skipUnless(
@@ -1698,7 +1688,7 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
                 client_options={"universe_domain": self.FAKE_UNIVERSE},
                 static_discovery=False,
             )
-        self.assertEqual(_requested_uris(discovery_http), [self.V1_URI])
+        self.assertEqual(_requested_uris(discovery_http), [self.V2_URI])
         # The discovery document is retrieved without credentials.
         credentials.before_request.assert_not_called()
         discovery_http.close.assert_called_once_with()

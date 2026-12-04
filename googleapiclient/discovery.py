@@ -89,14 +89,14 @@ logger = logging.getLogger(__name__)
 
 URITEMPLATE = re.compile("{[^}]*}")
 VARNAME = re.compile("[a-zA-Z0-9_-]+")
-_V1_DISCOVERY_URI_TEMPLATE = (
-    "https://www.{universe_domain}/discovery/v1/apis/{{api}}/{{apiVersion}}/rest"
+# Legacy V1 discovery is only supported in the default universe (googleapis.com).
+DISCOVERY_URI = (
+    "https://www.googleapis.com/discovery/v1/apis/" "{api}/{apiVersion}/rest"
 )
+V1_DISCOVERY_URI = DISCOVERY_URI
 _V2_DISCOVERY_URI_TEMPLATE = (
     "https://{{api}}.{universe_domain}/$discovery/rest?version={{apiVersion}}"
 )
-DISCOVERY_URI = _V1_DISCOVERY_URI_TEMPLATE.format(universe_domain=DEFAULT_UNIVERSE)
-V1_DISCOVERY_URI = DISCOVERY_URI
 V2_DISCOVERY_URI = _V2_DISCOVERY_URI_TEMPLATE.format(universe_domain=DEFAULT_UNIVERSE)
 DEFAULT_METHOD_DOC = "A description of how to use this function"
 HTTP_PAYLOAD_METHODS = frozenset(["PUT", "POST", "PATCH"])
@@ -376,16 +376,19 @@ def _discovery_service_uri_options(discoveryServiceUrl, version, universe_domain
 
     if discoveryServiceUrl is not None:
         return [discoveryServiceUrl]
-    universe_domain = universe_domain or DEFAULT_UNIVERSE
+    if universe_domain and universe_domain != DEFAULT_UNIVERSE:
+        # Legacy V1 discovery (www.<domain>/discovery/v1/...) is only supported
+        # in the default universe; non-default universes serve discovery from
+        # the per-service V2 endpoint.
+        return [_V2_DISCOVERY_URI_TEMPLATE.format(universe_domain=universe_domain)]
     if version is None:
         # V1 Discovery won't work if the requested version is None
         logger.warning(
             "Discovery V1 does not support empty versions. Defaulting to V2..."
         )
-        templates = [_V2_DISCOVERY_URI_TEMPLATE]
+        return [V2_DISCOVERY_URI]
     else:
-        templates = [_V1_DISCOVERY_URI_TEMPLATE, _V2_DISCOVERY_URI_TEMPLATE]
-    return [template.format(universe_domain=universe_domain) for template in templates]
+        return [DISCOVERY_URI, V2_DISCOVERY_URI]
 
 
 def _retrieve_discovery_doc(
