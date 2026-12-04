@@ -41,7 +41,7 @@ try:
     from google.api_core import universe as api_core_universe
 
     HAS_UNIVERSE = True
-except ImportError:  # pragma: NO COVER
+except ImportError:
     api_core_universe = None
     HAS_UNIVERSE = False
 
@@ -57,7 +57,7 @@ except ImportError:  # pragma: NO COVER
 
 try:
     from google.api_core.universe import resolve_client_universe
-except ImportError:  # pragma: NO COVER
+except ImportError:
     # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
     # google.api_core.universe.resolve_client_universe once minimum allowed
     # google-api-core version exceeds 2.44.0.
@@ -91,7 +91,7 @@ except ImportError:  # pragma: NO COVER
 
 try:
     from google.api_core.universe import validate_credentials_universe
-except ImportError:  # pragma: NO COVER
+except ImportError:
     # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
     # google.api_core.universe.validate_credentials_universe once minimum allowed
     # google-api-core version exceeds 2.44.0.
