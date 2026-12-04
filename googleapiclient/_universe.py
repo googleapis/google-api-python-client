@@ -109,7 +109,9 @@ def check_api_core_compatible_with_credentials_universe(credentials):
             raise APICoreVersionError
 
 
-def validate_request_credentials_universe(client_universe, credentials):
+def validate_request_credentials_universe(
+    client_universe, credentials, allow_none=True
+):
     """Validate credentials immediately before making a network request.
 
     Unlike ``google.api_core.universe.validate_credentials_universe`` (which
@@ -119,12 +121,19 @@ def validate_request_credentials_universe(client_universe, credentials):
     """
     if not HAS_UNIVERSE:
         # Without google.api_core.universe (< 2.18.0), the client can only
-        # target the default universe; reject non-default credentials.
+        # target the default universe; reject non-default credentials even when
+        # client_universe is None.
         check_api_core_compatible_with_credentials_universe(credentials)
-        return
-    if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
-        return
+        return True
+    if client_universe is None:
+        # Standalone HttpRequest / custom BatchHttpRequest without a Resource
+        # universe domain have no client universe to compare against.
+        return True
+    if isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES) or (
+        allow_none and credentials is None
+    ):
+        return True
     # Intentionally call compare_domains directly rather than
     # google.api_core.universe.validate_credentials_universe so uncached
     # Compute Engine credentials are checked before attaching a token.
-    api_core_universe.compare_domains(client_universe, credentials)
+    return api_core_universe.compare_domains(client_universe, credentials)

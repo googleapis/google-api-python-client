@@ -197,24 +197,41 @@ class UniverseHelpersTest(unittest.TestCase):
                 fn("invalid")
 
     def test_validate_request_credentials_universe_accepts_matching_and_exempt(self):
-        _universe.validate_request_credentials_universe(self.FAKE_UNIVERSE, None)
-        _universe.validate_request_credentials_universe(
-            self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
+        self.assertTrue(
+            _universe.validate_request_credentials_universe(self.FAKE_UNIVERSE, None)
         )
-        _universe.validate_request_credentials_universe(
-            self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE)
+        self.assertTrue(
+            _universe.validate_request_credentials_universe(
+                None, _make_credentials(self.FAKE_UNIVERSE)
+            )
+        )
+        self.assertTrue(
+            _universe.validate_request_credentials_universe(
+                self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
+            )
+        )
+        self.assertTrue(
+            _universe.validate_request_credentials_universe(
+                self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE)
+            )
         )
 
     def test_validate_request_credentials_universe_exempts_aio_anonymous(self):
         aio_credentials = pytest.importorskip("google.auth.aio.credentials")
-        _universe.validate_request_credentials_universe(
-            self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
+        self.assertTrue(
+            _universe.validate_request_credentials_universe(
+                self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
+            )
         )
 
     def test_validate_request_credentials_universe_mismatch_raises(self):
         with self.assertRaises(universe.UniverseMismatchError):
             _universe.validate_request_credentials_universe(
                 self.FAKE_UNIVERSE, _make_credentials("googleapis.com")
+            )
+        with self.assertRaises(universe.UniverseMismatchError):
+            _universe.validate_request_credentials_universe(
+                self.FAKE_UNIVERSE, None, allow_none=False
             )
 
     @unittest.skipUnless(
