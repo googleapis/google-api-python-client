@@ -2222,6 +2222,31 @@ class TestExecuteUniverseValidation(unittest.TestCase):
             lambda: batch.execute(http=tpc_http), creds, http_mock
         )
 
+    def test_standalone_batch_allows_custom_credentials(self):
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        callbacks = Callbacks()
+        batch.add(
+            HttpRequest(
+                None, JsonModel().response, "https://custom.example.com/resource"
+            ),
+            callback=callbacks.f,
+        )
+        batch_response = (
+            {
+                "status": "200",
+                "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+            },
+            BATCH_SINGLE_RESPONSE,
+        )
+        tpc_http, _, http_mock = self._make_authorized_http(
+            self.FAKE_UNIVERSE, responses=[batch_response]
+        )
+
+        batch.execute(http=tpc_http)
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+
 
 class TestExecuteWithoutUniverseSupport(unittest.TestCase):
     """Per-request execute(http=...) on google-api-core < 2.18.0."""
@@ -2376,6 +2401,54 @@ class TestExecuteWithoutUniverseSupport(unittest.TestCase):
 
         self.assertEqual(http_mock.request_sequence, [])
         tpc_creds.before_request.assert_not_called()
+
+    def test_resource_stamps_default_universe(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+
+        self.assertIsNone(zoo._universe_domain)
+        self.assertEqual(zoo.animals().list()._universe_domain, "googleapis.com")
+        self.assertEqual(
+            zoo.new_batch_http_request()._universe_domain, "googleapis.com"
+        )
+
+    def test_standalone_http_request_allows_custom_credentials(self):
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+        request = HttpRequest(
+            http, JsonModel().response, "https://custom.example.com/resource"
+        )
+
+        self.assertEqual(request.execute(), {})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+
+    def test_standalone_batch_allows_custom_credentials(self):
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        callbacks = Callbacks()
+        batch.add(
+            HttpRequest(
+                None, JsonModel().response, "https://custom.example.com/resource"
+            ),
+            callback=callbacks.f,
+        )
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence(
+            [
+                (
+                    {
+                        "status": "200",
+                        "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+                    },
+                    BATCH_SINGLE_RESPONSE,
+                )
+            ]
+        )
+        http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+
+        batch.execute(http=http)
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+        self.assertEqual(len(http_mock.request_sequence), 1)
 
 
 if __name__ == "__main__":

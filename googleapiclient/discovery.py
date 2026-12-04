@@ -1285,7 +1285,10 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
             resumable=resumable,
         )
         if isinstance(request, HttpRequest):
-            request._universe_domain = self._universe_domain
+            # self._universe_domain is unset on google-api-core < 2.18.0, where
+            # requests always target the default universe. Stamp a real value
+            # so that None only ever means "not built by a Resource".
+            request._universe_domain = self._universe_domain or DEFAULT_UNIVERSE
         return request
 
     docs = [methodDesc.get("description", DEFAULT_METHOD_DOC), "\n\n"]
@@ -1538,7 +1541,7 @@ class Resource(object):
                   A BatchHttpRequest object based on the discovery document.
                 """
                 batch = BatchHttpRequest(callback=callback, batch_uri=batch_uri)
-                batch._universe_domain = self._universe_domain
+                batch._universe_domain = self._universe_domain or DEFAULT_UNIVERSE
                 return batch
 
             self._set_dynamic_attr("new_batch_http_request", new_batch_http_request)
