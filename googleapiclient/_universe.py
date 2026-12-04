@@ -47,6 +47,47 @@ try:
 except ImportError:  # pragma: NO COVER
     _ANONYMOUS_CREDENTIAL_TYPES = (google_auth_credentials.AnonymousCredentials,)
 
+try:
+    from google.api_core.universe import resolve_client_universe
+except ImportError:  # pragma: NO COVER
+    # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+    # google.api_core.universe.resolve_client_universe once minimum allowed
+    # google-api-core version exceeds 2.44.0.
+    def resolve_client_universe(client_options=None):
+        """Resolve a client's universe domain from ``client_options`` or the environment."""
+        if client_options is None:
+            options_universe = None
+        elif isinstance(client_options, collections.abc.Mapping):
+            options_universe = client_options.get("universe_domain")
+        elif isinstance(client_options, client_options_lib.ClientOptions):
+            options_universe = client_options.universe_domain
+        else:
+            raise TypeError(
+                "client_options must be a ClientOptions instance, Mapping, or None; "
+                f"got {type(client_options).__name__}"
+            )
+        return api_core_universe.determine_domain(
+            options_universe,
+            os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN),
+        )
+
+
+try:
+    from google.api_core.universe import validate_credentials_universe
+except ImportError:  # pragma: NO COVER
+    # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+    # google.api_core.universe.validate_credentials_universe once minimum allowed
+    # google-api-core version exceeds 2.44.0.
+    def validate_credentials_universe(client_universe, credentials):
+        """Validate that resolved client credentials match ``client_universe``."""
+        if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
+            return
+        if isinstance(credentials, compute_engine.Credentials) and not getattr(
+            credentials, "_universe_domain_cached", False
+        ):
+            return
+        api_core_universe.compare_domains(client_universe, credentials)
+
 
 class APICoreVersionError(ValueError):
     def __init__(self):
@@ -54,53 +95,6 @@ class APICoreVersionError(ValueError):
             "google-api-core >= 2.18.0 is required to use the universe domain feature."
         )
         super().__init__(message)
-
-
-# TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
-# google.api_core.universe.resolve_client_universe once minimum allowed
-# google-api-core version exceeds 2.44.0.
-def _fallback_resolve_client_universe(client_options=None):
-    """Fallback matching ``google.api_core.universe.resolve_client_universe``."""
-    if client_options is None:
-        options_universe = None
-    elif isinstance(client_options, collections.abc.Mapping):
-        options_universe = client_options.get("universe_domain")
-    elif isinstance(client_options, client_options_lib.ClientOptions):
-        options_universe = client_options.universe_domain
-    else:
-        raise TypeError(
-            "client_options must be a ClientOptions instance, Mapping, or None; "
-            f"got {type(client_options).__name__}"
-        )
-    return api_core_universe.determine_domain(
-        options_universe,
-        os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN),
-    )
-
-
-# TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
-# google.api_core.universe.validate_credentials_universe once minimum allowed
-# google-api-core version exceeds 2.44.0.
-def _fallback_validate_credentials_universe(client_universe, credentials):
-    """Fallback matching ``google.api_core.universe.validate_credentials_universe``."""
-    if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
-        return
-    if isinstance(credentials, compute_engine.Credentials) and not getattr(
-        credentials, "_universe_domain_cached", False
-    ):
-        return
-    api_core_universe.compare_domains(client_universe, credentials)
-
-
-try:
-    from google.api_core.universe import resolve_client_universe
-except ImportError:  # pragma: NO COVER
-    resolve_client_universe = _fallback_resolve_client_universe
-
-try:
-    from google.api_core.universe import validate_credentials_universe
-except ImportError:  # pragma: NO COVER
-    validate_credentials_universe = _fallback_validate_credentials_universe
 
 
 def check_api_core_compatible_with_credentials_universe(credentials):

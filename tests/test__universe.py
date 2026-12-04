@@ -14,6 +14,7 @@
 
 """Unit tests for googleapiclient._universe."""
 
+import importlib.util
 import os
 import types
 import unittest
@@ -41,9 +42,29 @@ def _make_credentials(universe_domain):
     return credentials
 
 
+def _load_universe_module_with_fallbacks():
+    """Load an isolated copy of ``_universe`` simulating ``google-api-core < 2.45.0``."""
+    spec = importlib.util.spec_from_file_location(
+        "_universe_fallback_test", _universe.__file__
+    )
+    module = importlib.util.module_from_spec(spec)
+    legacy_universe = types.SimpleNamespace(
+        DEFAULT_UNIVERSE=universe.DEFAULT_UNIVERSE,
+        determine_domain=universe.determine_domain,
+        compare_domains=universe.compare_domains,
+    )
+    with mock.patch.dict("sys.modules", {"google.api_core.universe": legacy_universe}):
+        spec.loader.exec_module(module)
+    return module
+
+
 @unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
 class UniverseHelpersTest(unittest.TestCase):
     FAKE_UNIVERSE = "foo.com"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fallback_universe = _load_universe_module_with_fallbacks()
 
     def setUp(self):
         environ_patcher = mock.patch.dict("os.environ")
@@ -108,7 +129,7 @@ class UniverseHelpersTest(unittest.TestCase):
 
         for fn in (
             _universe.resolve_client_universe,
-            _universe._fallback_resolve_client_universe,
+            self.fallback_universe.resolve_client_universe,
             _universe.resolve_universe_domain,
         ):
             self.assertEqual(fn(make_client_options()), expected)
@@ -134,7 +155,7 @@ class UniverseHelpersTest(unittest.TestCase):
 
         for fn in (
             _universe.resolve_client_universe,
-            _universe._fallback_resolve_client_universe,
+            self.fallback_universe.resolve_client_universe,
             _universe.resolve_universe_domain,
         ):
             with self.assertRaises(universe.EmptyUniverseError):
@@ -143,7 +164,7 @@ class UniverseHelpersTest(unittest.TestCase):
     def test_resolve_client_universe_invalid_type_raises(self):
         for fn in (
             _universe.resolve_client_universe,
-            _universe._fallback_resolve_client_universe,
+            self.fallback_universe.resolve_client_universe,
         ):
             with self.assertRaises(TypeError):
                 fn("invalid")
@@ -151,7 +172,7 @@ class UniverseHelpersTest(unittest.TestCase):
     def test_validate_credentials_universe_accepts_matching_and_exempt_creds(self):
         for fn in (
             _universe.validate_credentials_universe,
-            _universe._fallback_validate_credentials_universe,
+            self.fallback_universe.validate_credentials_universe,
         ):
             fn(self.FAKE_UNIVERSE, None)
             fn(self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials())
@@ -161,7 +182,7 @@ class UniverseHelpersTest(unittest.TestCase):
         aio_credentials = pytest.importorskip("google.auth.aio.credentials")
         for fn in (
             _universe.validate_credentials_universe,
-            _universe._fallback_validate_credentials_universe,
+            self.fallback_universe.validate_credentials_universe,
         ):
             fn(self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials())
 
@@ -176,7 +197,7 @@ class UniverseHelpersTest(unittest.TestCase):
         ):
             for fn in (
                 _universe.validate_credentials_universe,
-                _universe._fallback_validate_credentials_universe,
+                self.fallback_universe.validate_credentials_universe,
             ):
                 fn(self.FAKE_UNIVERSE, gce_credentials)
 
@@ -187,7 +208,7 @@ class UniverseHelpersTest(unittest.TestCase):
 
         for fn in (
             _universe.validate_credentials_universe,
-            _universe._fallback_validate_credentials_universe,
+            self.fallback_universe.validate_credentials_universe,
         ):
             with self.assertRaises(universe.UniverseMismatchError):
                 fn(self.FAKE_UNIVERSE, gce_credentials)
@@ -195,7 +216,7 @@ class UniverseHelpersTest(unittest.TestCase):
     def test_validate_credentials_universe_mismatch_raises(self):
         for fn in (
             _universe.validate_credentials_universe,
-            _universe._fallback_validate_credentials_universe,
+            self.fallback_universe.validate_credentials_universe,
         ):
             with self.assertRaises(universe.UniverseMismatchError):
                 fn(self.FAKE_UNIVERSE, _make_credentials("googleapis.com"))
