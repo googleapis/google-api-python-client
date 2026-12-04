@@ -121,8 +121,7 @@ if HAS_UNIVERSE:
         about to be sent.
 
         Args:
-            client_universe: The client's universe domain. ``None`` (a request
-                or batch not created by a ``Resource``) skips the check.
+            client_universe: The universe domain the request targets.
             credentials: The transport's credentials, or ``None``.
             allow_none_credentials: If ``False``, ``None`` credentials are
                 compared as the default universe instead of being allowed.
@@ -133,8 +132,6 @@ if HAS_UNIVERSE:
         Raises:
             UniverseMismatchError: If the universes differ.
         """
-        if client_universe is None:
-            return True
         if isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES) or (
             allow_none_credentials and credentials is None
         ):
@@ -142,7 +139,6 @@ if HAS_UNIVERSE:
         return api_core_universe.compare_domains(client_universe, credentials)
 
 else:
-
     # google-api-core < 2.18.0 has no universe support: Resource._universe_domain is
     # None and every request targets googleapis.com
     def validate_request_credentials_universe(

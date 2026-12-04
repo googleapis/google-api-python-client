@@ -202,11 +202,6 @@ class UniverseHelpersTest(unittest.TestCase):
         )
         self.assertTrue(
             _universe.validate_request_credentials_universe(
-                None, _make_credentials(self.FAKE_UNIVERSE)
-            )
-        )
-        self.assertTrue(
-            _universe.validate_request_credentials_universe(
                 self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
             )
         )

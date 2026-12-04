@@ -818,10 +818,11 @@ class MediaIoBaseDownload(object):
             self._progress + self._chunksize - 1,
         )
         http = self._request.http
-        _universe.validate_request_credentials_universe(
-            getattr(self._request, "_universe_domain", None),
-            _auth.get_credentials_from_http(http),
-        )
+        request_universe = getattr(self._request, "_universe_domain", None)
+        if request_universe is not None:
+            _universe.validate_request_credentials_universe(
+                request_universe, _auth.get_credentials_from_http(http)
+            )
 
         resp, content = _retry_request(
             http,
@@ -958,8 +959,9 @@ class HttpRequest(object):
         self._rand = random.random
         self._sleep = time.sleep
 
-        # Universe domain of the Resource that created this request (or None for
-        # standalone HttpRequest instances).
+        # Universe domain of the Resource that created this request. None means
+        # the request was not built by a Resource, so there is no universe to
+        # check its credentials against.
         self._universe_domain = None
 
     @util.positional(1)
@@ -988,9 +990,10 @@ class HttpRequest(object):
         if http is None:
             http = self.http
 
-        _universe.validate_request_credentials_universe(
-            self._universe_domain, _auth.get_credentials_from_http(http)
-        )
+        if self._universe_domain is not None:
+            _universe.validate_request_credentials_universe(
+                self._universe_domain, _auth.get_credentials_from_http(http)
+            )
 
         if self.resumable:
             body = None
@@ -1088,9 +1091,10 @@ class HttpRequest(object):
         if http is None:
             http = self.http
 
-        _universe.validate_request_credentials_universe(
-            self._universe_domain, _auth.get_credentials_from_http(http)
-        )
+        if self._universe_domain is not None:
+            _universe.validate_request_credentials_universe(
+                self._universe_domain, _auth.get_credentials_from_http(http)
+            )
 
         if self.resumable.size() is None:
             size = "*"
@@ -1349,8 +1353,8 @@ class BatchHttpRequest(object):
         self._refreshed_credentials = {}
 
         # Track the batch's universe domain. Resource.new_batch_http_request()
-        # stamps its resolved universe domain here; the legacy default batch URI
-        # always targets googleapis.com.
+        # stamps its universe domain here; the legacy default batch URI always
+        # targets googleapis.com. None means the universe is unknown.
         self._universe_domain = (
             _universe.DEFAULT_UNIVERSE if batch_uri == _LEGACY_BATCH_URI else None
         )
@@ -1367,6 +1371,8 @@ class BatchHttpRequest(object):
             if creds is not None:
                 creds_by_id[id(creds)] = creds
 
+        # Skip None: a batch or request that was not built by a Resource has no
+        # universe to check against.
         universes = dict.fromkeys(
             u
             for u in (
@@ -1376,12 +1382,9 @@ class BatchHttpRequest(object):
                     for i in self._order
                 ),
             )
-            if u
+            if u is not None
         )
-        # Fall back to (None,) when no universe is stamped so
-        # validate_request_credentials_universe still checks credentials on
-        # google-api-core < 2.18.0.
-        for target_universe in universes or (None,):
+        for target_universe in universes:
             for creds in creds_by_id.values():
                 _universe.validate_request_credentials_universe(target_universe, creds)
 
