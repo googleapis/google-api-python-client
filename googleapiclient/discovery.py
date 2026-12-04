@@ -299,7 +299,7 @@ def build(
         # document over the network (raises UniverseMismatchError, or
         # APICoreVersionError when google-api-core < 2.18.0).
         credentials_to_validate = (
-            getattr(http, "credentials", None) if http is not None else credentials
+            _auth.get_credentials_from_http(http) if http is not None else credentials
         )
         _universe.validate_request_credentials_universe(
             universe_domain, credentials_to_validate
@@ -1644,12 +1644,11 @@ class Resource(object):
             UniverseMismatchError: If the configured universe domain is not valid.
         """
         if not self._credentials_validated:
-            credentials = getattr(self._http, "credentials", None)
+            credentials = _auth.get_credentials_from_http(self._http)
             self._credentials_validated = (
                 _universe.validate_request_credentials_universe(
                     self._universe_domain,
                     credentials,
-                    allow_none_credentials=False,
                 )
             )
         return self._credentials_validated
