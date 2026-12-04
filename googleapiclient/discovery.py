@@ -322,6 +322,9 @@ def build(
             if HAS_UNIVERSE:
                 _validate_credentials_universe(universe_domain, http_credentials)
             else:
+                # Without google.api_core.universe (< 2.18.0), the client can
+                # only target the default universe. Reject credentials bound to
+                # a non-default universe before any discovery request is sent.
                 _check_api_core_compatible_with_credentials_universe(http_credentials)
 
     service = None
@@ -521,8 +524,10 @@ def _resolve_client_universe(client_options=None):
     Raises:
       google.api_core.universe.EmptyUniverseError: If the configured universe
         domain is an empty string.
-      APICoreVersionError: If `client_options` sets a universe domain and the
-        installed version of google-api-core does not support universe domains.
+      APICoreVersionError: If a universe domain is configured via
+        `client_options` or a non-default `GOOGLE_CLOUD_UNIVERSE_DOMAIN`
+        environment variable and the installed version of google-api-core does
+        not support universe domains.
     """
     if client_options is None:
         options_universe = None
@@ -532,13 +537,16 @@ def _resolve_client_universe(client_options=None):
         # Versions of google-api-core that predate universe domains have no
         # `universe_domain` attribute on ClientOptions.
         options_universe = getattr(client_options, "universe_domain", None)
+    env_universe = os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN)
     if not HAS_UNIVERSE:
-        if options_universe:
+        # Older google-api-core (< 2.18.0) cannot route to non-default
+        # universes; fail before any request if a universe is configured.
+        if options_universe or (env_universe and env_universe != DEFAULT_UNIVERSE):
             raise APICoreVersionError
         return None
     return universe.determine_domain(
         options_universe,
-        os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN),
+        env_universe,
     )
 
 
