@@ -2274,6 +2274,20 @@ class TestExecuteUniverseValidation(unittest.TestCase):
         self.assertEqual(callbacks.responses["1"], {"foo": 42})
         self.assertEqual(len(http_mock.request_sequence), 1)
 
+    def test_batch_execute_mutated_subrequest_http_mismatch_raises(self):
+        zoo = self._build_zoo()
+        batch = zoo.new_batch_http_request()
+        req = zoo.animals().list()
+        req.http, tpc_creds, _ = self._make_authorized_http(self.FAKE_UNIVERSE)
+        batch.add(req)
+
+        gdu_http, _, gdu_http_mock = self._make_authorized_http(
+            universe.DEFAULT_UNIVERSE
+        )
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=gdu_http), tpc_creds, gdu_http_mock
+        )
+
 
 class TestExecuteWithoutUniverseSupport(unittest.TestCase):
     """Per-request execute(http=...) on google-api-core < 2.18.0."""
@@ -2536,6 +2550,22 @@ class TestExecuteWithoutUniverseAttribute(unittest.TestCase):
         )
 
         self.assertEqual(callbacks.responses["1"], {"foo": 42})
+
+    def test_from_json_without_universe_domain_key(self):
+        request = HttpRequest(
+            None, JsonModel().response, "https://custom.example.com/resource"
+        )
+        payload = json.loads(request.to_json())
+        payload.pop("_universe_domain", None)
+
+        http_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        restored = HttpRequest.from_json(
+            json.dumps(payload), http_mock, request.postproc
+        )
+
+        self.assertIsNone(restored._universe_domain)
+        self.assertEqual(restored.execute(), {})
+        self.assertEqual(len(http_mock.request_sequence), 1)
 
 
 if __name__ == "__main__":
