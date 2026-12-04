@@ -959,9 +959,8 @@ class HttpRequest(object):
         self._rand = random.random
         self._sleep = time.sleep
 
-        # Universe domain of the Resource that created this request. None means
-        # the request was not built by a Resource, so there is no universe to
-        # check its credentials against.
+        # Universe domain attached by the Resource that created this request;
+        # manually created requests have no universe attached.
         self._universe_domain = None
 
     def __setstate__(self, state):
