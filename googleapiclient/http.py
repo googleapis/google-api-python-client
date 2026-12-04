@@ -1357,10 +1357,12 @@ class BatchHttpRequest(object):
         self._refreshed_credentials = {}
 
         # Track the batch's universe domain. Resource.new_batch_http_request()
-        # stamps its universe domain here; the legacy default batch URI always
-        # targets googleapis.com. None means the universe is unknown.
+        # stamps its universe domain here; any googleapis.com batch URI targets
+        # the default universe. Other custom URIs leave this as None.
         self._universe_domain = (
-            _universe.DEFAULT_UNIVERSE if batch_uri == _LEGACY_BATCH_URI else None
+            _universe.DEFAULT_UNIVERSE
+            if _universe.is_googleapis_host(batch_uri)
+            else None
         )
 
     def __setstate__(self, state):

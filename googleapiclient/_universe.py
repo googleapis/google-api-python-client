@@ -14,13 +14,14 @@
 
 """Universe domain compatibility helpers.
 
-Prefers ``google.api_core.universe.resolve_client_universe`` when available
-(>= 2.45.0) and falls back to a local copy for older ``google-api-core``
-releases.
+Prefers ``google.api_core.universe`` helpers when available (>= 2.45.0) and
+falls back to local copies for older ``google-api-core`` releases.
 """
 
 import collections.abc
 import os
+import re
+import urllib.parse
 
 from google.api_core import client_options as client_options_lib
 from google.auth import credentials as google_auth_credentials
@@ -99,6 +100,45 @@ except ImportError:
             stripped_options,
             stripped_env,
         )
+
+
+try:
+    from google.api_core.universe import is_googleapis_host
+except ImportError:
+    # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+    # google.api_core.universe.is_googleapis_host once minimum allowed
+    # google-api-core version exceeds 2.44.0.
+    _GOOGLEAPIS_HOST_PATTERN = re.compile(
+        rf"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*{re.escape(DEFAULT_UNIVERSE)}$",
+        re.IGNORECASE,
+    )
+
+    def is_googleapis_host(url):
+        """Return True if an HTTP(S) URL targets ``googleapis.com`` or a subdomain."""
+        if (
+            not isinstance(url, str)
+            or not url
+            or "#" in url
+            or "\\" in url
+            or not url.isprintable()
+            or any(ch.isspace() for ch in url)
+        ):
+            return False
+        try:
+            parsed = urllib.parse.urlsplit(url)
+            if parsed.scheme not in ("http", "https") or not url[
+                len(parsed.scheme) :
+            ].startswith("://"):
+                return False
+            if "@" in parsed.netloc:
+                return False
+            _ = parsed.port
+            host = parsed.hostname or ""
+            return bool(
+                host and host.isascii() and _GOOGLEAPIS_HOST_PATTERN.fullmatch(host)
+            )
+        except ValueError:
+            return False
 
 
 def check_api_core_compatible_with_credentials_universe(credentials):
