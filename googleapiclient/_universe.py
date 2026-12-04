@@ -109,57 +109,51 @@ def check_api_core_compatible_with_credentials_universe(credentials):
             raise APICoreVersionError
 
 
-def validate_request_credentials_universe(
-    client_universe, credentials, allow_none_credentials=True
-):
-    """Validate credentials immediately before making a network request.
+if HAS_UNIVERSE:
 
-    Unlike ``google.api_core.universe.validate_credentials_universe`` (which
-    skips uncached Compute Engine credentials to avoid metadata server calls
-    during offline client initialization), this validates uncached Compute
-    Engine credentials as well before the outbound request is sent.
+    def validate_request_credentials_universe(
+        client_universe, credentials, allow_none_credentials=True
+    ):
+        """Check that credentials match ``client_universe`` before a request.
 
-    Args:
-        client_universe (Optional[str]): The resolved client universe domain
-            (for example, ``"googleapis.com"``). When ``HAS_UNIVERSE`` is
-            ``True``, ``None`` indicates a standalone request or custom batch
-            not created by a ``Resource`` and skips validation. When
-            ``HAS_UNIVERSE`` is ``False`` (``google-api-core < 2.18.0``),
-            ``Resource._universe_domain`` is ``None`` while requests still
-            target the default universe, so non-default credentials are still
-            rejected.
-        credentials (Optional[google.auth.credentials.Credentials]): The
-            credentials attached to the request or transport, or ``None`` for
-            an unauthenticated transport.
-        allow_none_credentials (bool): If ``True`` (default), ``credentials``
-            being ``None`` is treated as unauthenticated and allowed. If
-            ``False``, ``None`` is passed to ``compare_domains`` (preserving
-            ``Resource._validate_credentials()`` behavior).
+        Unlike ``google.api_core.universe.validate_credentials_universe``, this
+        also checks uncached Compute Engine credentials, because a token is
+        about to be sent.
 
-    Returns:
-        bool: ``True`` if the credentials are valid for ``client_universe``.
+        Args:
+            client_universe: The client's universe domain. ``None`` (a request
+                or batch not created by a ``Resource``) skips the check.
+            credentials: The transport's credentials, or ``None``.
+            allow_none_credentials: If ``False``, ``None`` credentials are
+                compared as the default universe instead of being allowed.
 
-    Raises:
-        APICoreVersionError: If ``google-api-core < 2.18.0`` and
-            ``credentials`` belong to a non-default universe.
-        google.api_core.universe.UniverseMismatchError: If ``credentials``
-            belong to a different universe than ``client_universe``.
-    """
-    if not HAS_UNIVERSE:
-        # Without google.api_core.universe (< 2.18.0), Resource._universe_domain
-        # is None while requests still target the default universe; reject
-        # non-default credentials before checking `client_universe is None`.
+        Returns:
+            bool: ``True`` if the credentials are valid.
+
+        Raises:
+            UniverseMismatchError: If the universes differ.
+        """
+        if client_universe is None:
+            return True
+        if isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES) or (
+            allow_none_credentials and credentials is None
+        ):
+            return True
+        return api_core_universe.compare_domains(client_universe, credentials)
+
+else:
+
+    # google-api-core < 2.18.0 has no universe support: Resource._universe_domain is
+    # None and every request targets googleapis.com
+    def validate_request_credentials_universe(
+        client_universe, credentials, allow_none_credentials=True
+    ):
+        """Reject credentials that belong to a non-default universe.
+
+        ``client_universe`` and ``allow_none_credentials`` are unused.
+
+        Raises:
+            APICoreVersionError: If the credentials need universe support.
+        """
         check_api_core_compatible_with_credentials_universe(credentials)
         return True
-    if client_universe is None:
-        # Standalone HttpRequest / custom BatchHttpRequest without a Resource
-        # universe domain have no client universe to compare against.
-        return True
-    if isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES) or (
-        allow_none_credentials and credentials is None
-    ):
-        return True
-    # Intentionally call compare_domains directly rather than
-    # google.api_core.universe.validate_credentials_universe so uncached
-    # Compute Engine credentials are checked before attaching a token.
-    return api_core_universe.compare_domains(client_universe, credentials)
