@@ -1669,6 +1669,11 @@ class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
     """Live discovery with a google-api-core version that predates universes."""
 
     def setUp(self):
+        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher.start()
+        self.addCleanup(environ_patcher.stop)
+        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+
         has_universe_patcher = mock.patch(
             "googleapiclient.discovery.HAS_UNIVERSE", False
         )
@@ -1709,6 +1714,31 @@ class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
                 static_discovery=False,
             )
         self.assertEqual(http.request_sequence, [])
+
+    def test_universe_env_var_raises_before_discovery(self):
+        http = HttpMockSequence([])
+        with mock.patch.dict("os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "foo.com"}):
+            with self.assertRaises(APICoreVersionError):
+                build(
+                    "zoo",
+                    "v1",
+                    http=http,
+                    developerKey="foo",
+                    cache_discovery=False,
+                    static_discovery=False,
+                )
+        self.assertEqual(http.request_sequence, [])
+
+    def test_universe_env_var_default_universe_succeeds(self):
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
+        with mock.patch.dict(
+            "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "googleapis.com"}
+        ):
+            zoo = build(
+                "zoo", "v1", http=http, cache_discovery=False, static_discovery=False
+            )
+        validate_discovery_requests(self, http, "zoo", "v1", V1_DISCOVERY_URI)
+        self.assertTrue(hasattr(zoo, "animals"))
 
 
 @unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
@@ -1796,6 +1826,15 @@ class UniverseHelpers(unittest.TestCase):
             self.assertIsNone(
                 _resolve_client_universe(google.api_core.client_options.ClientOptions())
             )
+            with mock.patch.dict(
+                "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "googleapis.com"}
+            ):
+                self.assertIsNone(_resolve_client_universe())
+            with mock.patch.dict(
+                "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
+            ):
+                with self.assertRaises(APICoreVersionError):
+                    _resolve_client_universe()
             with self.assertRaises(APICoreVersionError):
                 _resolve_client_universe({"universe_domain": self.FAKE_UNIVERSE})
             with self.assertRaises(APICoreVersionError):
