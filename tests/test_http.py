@@ -2214,6 +2214,32 @@ class TestExecuteUniverseValidation(unittest.TestCase):
             lambda: batch.execute(http=tpc_http), creds, http_mock
         )
 
+    def test_batch_execute_api_specific_googleapis_uri_with_tpc_subrequest_raises(self):
+        tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        tpc_zoo = build_from_document(
+            _read_datafile("zoo.json"),
+            http=tpc_http,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+        )
+        batch = BatchHttpRequest(batch_uri="https://www.googleapis.com/batch/zoo/v1")
+        batch.add(tpc_zoo.animals().list())
+
+        self._assert_mismatch_raises(batch.execute, creds, http_mock)
+
+    def test_batch_execute_api_specific_googleapis_uri_standalone_tpc_override_raises(
+        self,
+    ):
+        batch = BatchHttpRequest(
+            batch_uri="https://storage.googleapis.com/batch/storage/v1"
+        )
+        batch.add(
+            HttpRequest(None, JsonModel().response, "https://storage.googleapis.com/x")
+        )
+        tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=tpc_http), creds, http_mock
+        )
+
     def test_batch_execute_custom_uri_uses_subrequest_universe(self):
         batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
         batch.add(self._build_zoo().animals().list())
@@ -2319,6 +2345,24 @@ class TestExecuteWithoutUniverseSupport(unittest.TestCase):
         zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
         batch = zoo.new_batch_http_request()
         batch.add(zoo.animals().list())
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+
+        with self.assertRaises(APICoreVersionError):
+            batch.execute(http=override_http)
+
+        self.assertEqual(http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_batch_execute_api_specific_googleapis_uri_custom_universe_raises(self):
+        batch = BatchHttpRequest(batch_uri="https://www.googleapis.com/batch/zoo/v1")
+        batch.add(
+            HttpRequest(
+                None, JsonModel().response, "https://www.googleapis.com/zoo/v1/animals"
+            )
+        )
 
         tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
         http_mock = HttpMockSequence([])
