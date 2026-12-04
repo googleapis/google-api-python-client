@@ -90,6 +90,7 @@ class UniverseHelpersTest(unittest.TestCase):
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+        os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
 
     def test_prefers_upstream_helpers_when_available(self):
         if hasattr(universe, "resolve_client_universe"):
@@ -203,6 +204,10 @@ class UniverseHelpersTest(unittest.TestCase):
         ):
             fn(self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials())
 
+    @unittest.skipUnless(
+        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
+        "google-auth >= 2.28.0 is required",
+    )
     def test_validate_credentials_universe_skips_uncached_compute_engine(self):
         gce_credentials = google.auth.compute_engine.Credentials()
         gce_credentials._universe_domain_cached = False
@@ -218,6 +223,10 @@ class UniverseHelpersTest(unittest.TestCase):
             ):
                 fn(self.FAKE_UNIVERSE, gce_credentials)
 
+    @unittest.skipUnless(
+        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
+        "google-auth >= 2.28.0 is required",
+    )
     def test_validate_credentials_universe_validates_cached_compute_engine(self):
         gce_credentials = google.auth.compute_engine.Credentials()
         gce_credentials._universe_domain_cached = True
@@ -251,6 +260,7 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+        os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
 
     def test_has_universe_is_false(self):
         self.assertFalse(self.legacy_universe.HAS_UNIVERSE)
@@ -274,16 +284,25 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
         ):
             with self.assertRaises(_universe.APICoreVersionError):
                 self.legacy_universe.resolve_client_universe()
+        with mock.patch.dict("os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": ""}):
+            with self.assertRaises(_universe.APICoreVersionError):
+                self.legacy_universe.resolve_client_universe()
         with self.assertRaises(_universe.APICoreVersionError):
             self.legacy_universe.resolve_client_universe(
                 {"universe_domain": self.FAKE_UNIVERSE}
             )
+        with self.assertRaises(_universe.APICoreVersionError):
+            self.legacy_universe.resolve_client_universe({"universe_domain": ""})
         if hasattr(google.api_core.client_options.ClientOptions, "universe_domain"):
             with self.assertRaises(_universe.APICoreVersionError):
                 self.legacy_universe.resolve_client_universe(
                     google.api_core.client_options.ClientOptions(
                         universe_domain=self.FAKE_UNIVERSE
                     )
+                )
+            with self.assertRaises(_universe.APICoreVersionError):
+                self.legacy_universe.resolve_client_universe(
+                    google.api_core.client_options.ClientOptions(universe_domain="")
                 )
 
     def test_check_api_core_compatible_with_credentials_universe(self):
@@ -294,6 +313,16 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
         with self.assertRaises(_universe.APICoreVersionError):
             self.legacy_universe.check_api_core_compatible_with_credentials_universe(
                 _make_credentials(self.FAKE_UNIVERSE)
+            )
+
+    def test_validate_credentials_universe_delegates_without_universe_support(self):
+        self.legacy_universe.validate_credentials_universe(None, None)
+        self.legacy_universe.validate_credentials_universe(
+            None, _make_credentials("googleapis.com")
+        )
+        with self.assertRaises(_universe.APICoreVersionError):
+            self.legacy_universe.validate_credentials_universe(
+                None, _make_credentials(self.FAKE_UNIVERSE)
             )
 
 

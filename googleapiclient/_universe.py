@@ -80,7 +80,9 @@ except ImportError:
         if not HAS_UNIVERSE:
             # Older google-api-core (< 2.18.0) cannot route to non-default
             # universes; fail before any request if a universe is configured.
-            if options_universe or (env_universe and env_universe != DEFAULT_UNIVERSE):
+            if options_universe is not None or (
+                env_universe is not None and env_universe != DEFAULT_UNIVERSE
+            ):
                 raise APICoreVersionError
             return None
         return api_core_universe.determine_domain(
@@ -97,6 +99,9 @@ except ImportError:
     # google-api-core version exceeds 2.44.0.
     def validate_credentials_universe(client_universe, credentials):
         """Validate that resolved client credentials match ``client_universe``."""
+        if not HAS_UNIVERSE:
+            check_api_core_compatible_with_credentials_universe(credentials)
+            return
         if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
             return
         if isinstance(credentials, compute_engine.Credentials) and not getattr(

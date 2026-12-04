@@ -62,7 +62,6 @@ from googleapiclient._universe import (
     HAS_UNIVERSE,
     APICoreVersionError,
 )
-from googleapiclient._universe import api_core_universe as universe
 from googleapiclient.errors import (
     HttpError,
     InvalidJsonError,
@@ -270,8 +269,8 @@ def build(
       google.auth.exceptions.MutualTLSChannelError: if there are any problems
         setting up mutual TLS channel.
       google.api_core.universe.UniverseMismatchError: if `static_discovery` is
-        False and the credentials of `http` belong to a different universe
-        domain than the client.
+        False and the credentials of `http` or `credentials` belong to a
+        different universe domain than the client.
     """
     params = {"api": serviceName, "apiVersion": version}
 
@@ -291,25 +290,21 @@ def build(
     # discovery document is retrieved from the same universe as the API.
     universe_domain = _universe.resolve_client_universe(client_options)
 
+    if not static_discovery:
+        # Validate any in-memory credentials before retrieving the discovery
+        # document over the network (raises UniverseMismatchError, or
+        # APICoreVersionError when google-api-core < 2.18.0).
+        credentials_to_validate = (
+            getattr(http, "credentials", None) if http is not None else credentials
+        )
+        _universe.validate_credentials_universe(
+            universe_domain, credentials_to_validate
+        )
+
     if http is None:
         discovery_http = build_http()
     else:
         discovery_http = http
-        if not static_discovery:
-            # `http` is used to retrieve the discovery document, so its
-            # credentials must belong to the client's universe domain.
-            http_credentials = getattr(http, "credentials", None)
-            if _universe.HAS_UNIVERSE:
-                _universe.validate_credentials_universe(
-                    universe_domain, http_credentials
-                )
-            else:
-                # Without google.api_core.universe (< 2.18.0), the client can
-                # only target the default universe. Reject credentials bound to
-                # a non-default universe before any discovery request is sent.
-                _universe.check_api_core_compatible_with_credentials_universe(
-                    http_credentials
-                )
 
     service = None
 
@@ -587,7 +582,7 @@ def build_from_document(
     base = urllib.parse.urljoin(service["rootUrl"], service["servicePath"])
     universe_domain = _universe.resolve_client_universe(client_options)
     if _universe.HAS_UNIVERSE:
-        base = base.replace(universe.DEFAULT_UNIVERSE, universe_domain)
+        base = base.replace(DEFAULT_UNIVERSE, universe_domain)
 
     audience_for_self_signed_jwt = base
     if client_options.api_endpoint:
@@ -721,12 +716,9 @@ def build_from_document(
             if use_mtls_endpoint == "always" or (
                 use_mtls_endpoint == "auto" and client_cert_to_use
             ):
-                if (
-                    _universe.HAS_UNIVERSE
-                    and universe_domain != universe.DEFAULT_UNIVERSE
-                ):
+                if _universe.HAS_UNIVERSE and universe_domain != DEFAULT_UNIVERSE:
                     raise MutualTLSChannelError(
-                        f"mTLS is not supported in any universe other than {universe.DEFAULT_UNIVERSE}."
+                        f"mTLS is not supported in any universe other than {DEFAULT_UNIVERSE}."
                     )
                 base = mtls_endpoint
     else:
@@ -1424,7 +1416,7 @@ class Resource(object):
         resourceDesc,
         rootDesc,
         schema,
-        universe_domain=universe.DEFAULT_UNIVERSE if HAS_UNIVERSE else "",
+        universe_domain=DEFAULT_UNIVERSE if HAS_UNIVERSE else "",
     ):
         """Build a Resource from the API description.
 
@@ -1641,7 +1633,9 @@ class Resource(object):
         self._credentials_validated = (
             (
                 self._credentials_validated
-                or universe.compare_domains(self._universe_domain, credentials)
+                or _universe.api_core_universe.compare_domains(
+                    self._universe_domain, credentials
+                )
             )
             if _universe.HAS_UNIVERSE
             else True
