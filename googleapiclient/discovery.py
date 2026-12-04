@@ -40,6 +40,8 @@ import re
 import urllib.parse
 
 import google.api_core.client_options
+from google.auth import compute_engine
+from google.auth import credentials as google_auth_credentials
 from google.auth.exceptions import MutualTLSChannelError
 from google.auth.transport import mtls
 from google.oauth2 import service_account
@@ -59,6 +61,16 @@ try:
     HAS_UNIVERSE = True
 except ImportError:
     HAS_UNIVERSE = False
+
+try:
+    from google.auth.aio import credentials as _aio_credentials
+
+    _ANONYMOUS_CREDENTIAL_TYPES = (
+        google_auth_credentials.AnonymousCredentials,
+        _aio_credentials.AnonymousCredentials,
+    )
+except ImportError:  # pragma: NO COVER
+    _ANONYMOUS_CREDENTIAL_TYPES = (google_auth_credentials.AnonymousCredentials,)
 
 # Local imports
 from googleapiclient import _auth, mimeparse
@@ -222,7 +234,8 @@ def build(
       discoveryServiceUrl: string, a URI Template that points to the location of
         the discovery service. It should have two parameters {api} and
         {apiVersion} that when filled in produce an absolute URI to the discovery
-        document for that service.
+        document for that service. If not provided, the discovery service of the
+        client's universe domain is used.
       developerKey: string, key obtained from
         https://code.google.com/apis/console.
       model: googleapiclient.Model, converts to and from the wire format.
@@ -276,6 +289,9 @@ def build(
     Raises:
       google.auth.exceptions.MutualTLSChannelError: if there are any problems
         setting up mutual TLS channel.
+      google.api_core.universe.UniverseMismatchError: if `static_discovery` is
+        False and the credentials of `http` belong to a different universe
+        domain than the client.
     """
     params = {"api": serviceName, "apiVersion": version}
 
@@ -291,14 +307,28 @@ def build(
         else:
             static_discovery = False
 
+    # Resolve the universe domain before any request is made, so that the
+    # discovery document is retrieved from the same universe as the API.
+    universe_domain = _resolve_client_universe(client_options)
+
     if http is None:
         discovery_http = build_http()
     else:
         discovery_http = http
+        if not static_discovery:
+            # `http` is used to retrieve the discovery document, so its
+            # credentials must belong to the client's universe domain.
+            http_credentials = getattr(http, "credentials", None)
+            if HAS_UNIVERSE:
+                _validate_credentials_universe(universe_domain, http_credentials)
+            else:
+                _check_api_core_compatible_with_credentials_universe(http_credentials)
 
     service = None
 
-    for discovery_url in _discovery_service_uri_options(discoveryServiceUrl, version):
+    for discovery_url in _discovery_service_uri_options(
+        discoveryServiceUrl, version, universe_domain
+    ):
         requested_url = uritemplate.expand(discovery_url, params)
 
         try:
@@ -344,7 +374,7 @@ def build(
         return service
 
 
-def _discovery_service_uri_options(discoveryServiceUrl, version):
+def _discovery_service_uri_options(discoveryServiceUrl, version, universe_domain=None):
     """
       Returns Discovery URIs to be used for attempting to build the API Resource.
 
@@ -353,6 +383,10 @@ def _discovery_service_uri_options(discoveryServiceUrl, version):
           string, the Original Discovery Service URL preferred by the customer.
       version:
           string, API Version requested
+      universe_domain:
+          string, the universe domain of the client. The default Discovery URIs
+          are returned for this universe domain. A `discoveryServiceUrl`
+          preferred by the customer is returned unchanged.
 
     Returns:
         A list of URIs to be tried for the Service Discovery, in order.
@@ -365,9 +399,14 @@ def _discovery_service_uri_options(discoveryServiceUrl, version):
         logger.warning(
             "Discovery V1 does not support empty versions. Defaulting to V2..."
         )
-        return [V2_DISCOVERY_URI]
+        discovery_uris = [V2_DISCOVERY_URI]
     else:
-        return [DISCOVERY_URI, V2_DISCOVERY_URI]
+        discovery_uris = [DISCOVERY_URI, V2_DISCOVERY_URI]
+    if universe_domain and universe_domain != DEFAULT_UNIVERSE:
+        discovery_uris = [
+            uri.replace(DEFAULT_UNIVERSE, universe_domain) for uri in discovery_uris
+        ]
+    return discovery_uris
 
 
 def _retrieve_discovery_doc(
@@ -459,6 +498,77 @@ def _check_api_core_compatible_with_credentials_universe(credentials):
         credentials_universe = getattr(credentials, "universe_domain", None)
         if credentials_universe and credentials_universe != DEFAULT_UNIVERSE:
             raise APICoreVersionError
+
+
+# TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+# google.api_core.universe.resolve_client_universe once minimum allowed
+# google-api-core version exceeds 2.44.0.
+def _resolve_client_universe(client_options=None):
+    """Resolve a client's universe domain from `client_options` or the environment.
+
+    Follows AIP-4113 precedence: `client_options.universe_domain`, then
+    `GOOGLE_CLOUD_UNIVERSE_DOMAIN`, then "googleapis.com".
+
+    Args:
+      client_options: Mapping object or google.api_core.client_options, client
+        options to set user options on the client. If None, falls back to
+        `GOOGLE_CLOUD_UNIVERSE_DOMAIN` and then "googleapis.com".
+
+    Returns:
+      The resolved universe domain string, or None if the installed version of
+      google-api-core does not support universe domains.
+
+    Raises:
+      google.api_core.universe.EmptyUniverseError: If the configured universe
+        domain is an empty string.
+      APICoreVersionError: If `client_options` sets a universe domain and the
+        installed version of google-api-core does not support universe domains.
+    """
+    if client_options is None:
+        options_universe = None
+    elif isinstance(client_options, collections.abc.Mapping):
+        options_universe = client_options.get("universe_domain")
+    else:
+        # Versions of google-api-core that predate universe domains have no
+        # `universe_domain` attribute on ClientOptions.
+        options_universe = getattr(client_options, "universe_domain", None)
+    if not HAS_UNIVERSE:
+        if options_universe:
+            raise APICoreVersionError
+        return None
+    return universe.determine_domain(
+        options_universe,
+        os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN),
+    )
+
+
+# TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+# google.api_core.universe.validate_credentials_universe once minimum allowed
+# google-api-core version exceeds 2.44.0.
+def _validate_credentials_universe(client_universe, credentials):
+    """Validate that credentials match `client_universe`.
+
+    Exempts None, anonymous credentials, and Compute Engine credentials whose
+    universe domain is not yet cached in memory (avoiding a request to the
+    metadata server).
+
+    Args:
+      client_universe: string, the resolved universe domain of the client.
+      credentials: the credentials to validate, or None (in which case
+        validation is skipped).
+
+    Raises:
+      google.api_core.universe.UniverseMismatchError: If `credentials` has an
+        in-memory universe domain configured for a different universe than
+        `client_universe`.
+    """
+    if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
+        return
+    if isinstance(credentials, compute_engine.Credentials) and not getattr(
+        credentials, "_universe_domain_cached", False
+    ):
+        return
+    universe.compare_domains(client_universe, credentials)
 
 
 @positional(1)
@@ -569,17 +679,9 @@ def build_from_document(
 
     # If an API Endpoint is provided on client options, use that as the base URL
     base = urllib.parse.urljoin(service["rootUrl"], service["servicePath"])
-    universe_domain = None
+    universe_domain = _resolve_client_universe(client_options)
     if HAS_UNIVERSE:
-        universe_domain_env = os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN, None)
-        universe_domain = universe.determine_domain(
-            client_options.universe_domain, universe_domain_env
-        )
         base = base.replace(universe.DEFAULT_UNIVERSE, universe_domain)
-    else:
-        client_universe = getattr(client_options, "universe_domain", None)
-        if client_universe:
-            raise APICoreVersionError
 
     audience_for_self_signed_jwt = base
     if client_options.api_endpoint:

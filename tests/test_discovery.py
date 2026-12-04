@@ -34,12 +34,14 @@ import os
 import pickle
 import re
 import sys
+import types
 import unittest
 from unittest import mock
 import urllib
 
 import google.api_core.exceptions
 from google.auth import __version__ as auth_version
+import google.auth.compute_engine
 import google.auth.credentials
 from google.auth.exceptions import MutualTLSChannelError
 import google_auth_httplib2
@@ -78,7 +80,9 @@ from googleapiclient.discovery import (
     _fix_up_media_upload,
     _fix_up_method_description,
     _fix_up_parameters,
+    _resolve_client_universe,
     _urljoin,
+    _validate_credentials_universe,
     build,
     build_from_document,
     key2param,
@@ -1371,6 +1375,475 @@ class DiscoveryFromHttp(unittest.TestCase):
             static_discovery=False,
         )
         validate_discovery_requests(self, http, "zoo", "v123", V1_DISCOVERY_URI)
+
+
+def _make_universe_credentials(universe_domain):
+    credentials = mock.Mock(spec=google.auth.credentials.Credentials)
+    credentials.universe_domain = universe_domain
+    return credentials
+
+
+def _requested_uris(http_mock):
+    return [request[0] for request in http_mock.request_sequence]
+
+
+@unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
+class DiscoveryFromHttpUniverse(unittest.TestCase):
+    """The live discovery document is retrieved from the client's universe."""
+
+    FAKE_UNIVERSE = "foo.com"
+    V1_URI = "https://www.foo.com/discovery/v1/apis/zoo/v1/rest"
+    V2_URI = "https://zoo.foo.com/$discovery/rest?version=v1"
+
+    def setUp(self):
+        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher.start()
+        self.addCleanup(environ_patcher.stop)
+        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+        os.environ.pop("REMOTE_ADDR", None)
+
+    @parameterized.expand(
+        [
+            ("dict", lambda universe_domain: {"universe_domain": universe_domain}),
+            (
+                "client_options",
+                lambda universe_domain: google.api_core.client_options.ClientOptions(
+                    universe_domain=universe_domain
+                ),
+            ),
+        ]
+    )
+    def test_client_options_universe(self, _, make_client_options):
+        http = HttpMockSequence(
+            [
+                ({"status": "404"}, "Not found"),
+                ({"status": "200"}, read_datafile("zoo.json", "rb")),
+            ]
+        )
+        zoo = build(
+            "zoo",
+            "v1",
+            http=http,
+            cache_discovery=False,
+            client_options=make_client_options(self.FAKE_UNIVERSE),
+            static_discovery=False,
+        )
+        self.assertEqual(_requested_uris(http), [self.V1_URI, self.V2_URI])
+        self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
+        self.assertEqual(zoo._baseUrl, "https://www.foo.com/zoo/v1/")
+
+    def test_universe_env_var(self):
+        http = HttpMockSequence(
+            [
+                ({"status": "404"}, "Not found"),
+                ({"status": "200"}, read_datafile("zoo.json", "rb")),
+            ]
+        )
+        with mock.patch.dict(
+            "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
+        ):
+            zoo = build(
+                "zoo",
+                "v1",
+                http=http,
+                cache_discovery=False,
+                static_discovery=False,
+            )
+        self.assertEqual(_requested_uris(http), [self.V1_URI, self.V2_URI])
+        self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
+
+    def test_client_options_universe_overrides_env_var(self):
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
+        with mock.patch.dict(
+            "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
+        ):
+            build(
+                "zoo",
+                "v1",
+                http=http,
+                cache_discovery=False,
+                client_options={"universe_domain": universe.DEFAULT_UNIVERSE},
+                static_discovery=False,
+            )
+        validate_discovery_requests(self, http, "zoo", "v1", V1_DISCOVERY_URI)
+
+    def test_universe_with_empty_version_uses_v2(self):
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
+        build(
+            "zoo",
+            version=None,
+            http=http,
+            cache_discovery=False,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+            static_discovery=False,
+        )
+        validate_discovery_requests(
+            self,
+            http,
+            "zoo",
+            None,
+            "https://{api}.foo.com/$discovery/rest?version={apiVersion}",
+        )
+        self.assertEqual(len(http.request_sequence), 1)
+
+    def test_universe_preserves_custom_discovery_uri(self):
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
+        custom_discovery_uri = "https://discovery.example.com/{api}/{apiVersion}"
+        build(
+            "zoo",
+            "v1",
+            http=http,
+            cache_discovery=False,
+            discoveryServiceUrl=custom_discovery_uri,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+            static_discovery=False,
+        )
+        self.assertEqual(
+            _requested_uris(http), ["https://discovery.example.com/zoo/v1"]
+        )
+
+    def test_developer_key_is_sent_to_universe(self):
+        http = HttpMockSequence([({"status": "400"}, read_datafile("zoo.json", "rb"))])
+        with self.assertRaises(HttpError) as exc_info:
+            build(
+                "zoo",
+                "v1",
+                http=http,
+                developerKey="foo",
+                cache_discovery=False,
+                client_options={"universe_domain": self.FAKE_UNIVERSE},
+                static_discovery=False,
+            )
+        self.assertEqual(exc_info.exception.uri, self.V1_URI + "?key=foo")
+        self.assertEqual(_requested_uris(http), [self.V1_URI + "?key=foo"])
+
+    def test_discovery_cache_is_keyed_by_universe(self):
+        cache = mock.Mock(spec=Cache)
+        cache.get.return_value = None
+        http = HttpMockSequence([({"status": "200"}, read_datafile("zoo.json", "rb"))])
+        build(
+            "zoo",
+            "v1",
+            http=http,
+            cache=cache,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+            static_discovery=False,
+        )
+        cache.get.assert_called_once_with(self.V1_URI)
+        cache.set.assert_called_once_with(self.V1_URI, mock.ANY)
+
+    def test_empty_universe_raises_before_discovery(self):
+        http = HttpMockSequence([])
+        with self.assertRaises(universe.EmptyUniverseError):
+            build(
+                "zoo",
+                "v1",
+                http=http,
+                cache_discovery=False,
+                client_options={"universe_domain": ""},
+                static_discovery=False,
+            )
+        self.assertEqual(http.request_sequence, [])
+
+    def test_http_credentials_in_client_universe(self):
+        credentials = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence(
+            [({"status": "200"}, read_datafile("zoo.json", "rb"))]
+        )
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        zoo = build(
+            "zoo",
+            "v1",
+            http=http,
+            cache_discovery=False,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+            static_discovery=False,
+        )
+        self.assertEqual(_requested_uris(http_mock), [self.V1_URI])
+        self.assertTrue(zoo._validate_credentials())
+
+    def test_http_credentials_in_default_universe(self):
+        credentials = _make_universe_credentials(universe.DEFAULT_UNIVERSE)
+        http_mock = HttpMockSequence(
+            [({"status": "200"}, read_datafile("zoo.json", "rb"))]
+        )
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        build("zoo", "v1", http=http, cache_discovery=False, static_discovery=False)
+        validate_discovery_requests(self, http_mock, "zoo", "v1", V1_DISCOVERY_URI)
+
+    @parameterized.expand(
+        [
+            ("credentials_universe_on_default_client", "foo.com", None),
+            (
+                "default_credentials_on_universe_client",
+                "googleapis.com",
+                {"universe_domain": "foo.com"},
+            ),
+            (
+                "credentials_universe_on_another_universe_client",
+                "foo.com",
+                {"universe_domain": "bar.com"},
+            ),
+        ]
+    )
+    def test_http_credentials_universe_mismatch_raises_before_discovery(
+        self, _, credentials_universe, client_options
+    ):
+        credentials = _make_universe_credentials(credentials_universe)
+        http_mock = HttpMockSequence([])
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        with self.assertRaises(universe.UniverseMismatchError):
+            build(
+                "zoo",
+                "v1",
+                http=http,
+                developerKey="foo",
+                cache_discovery=False,
+                client_options=client_options,
+                static_discovery=False,
+            )
+        self.assertEqual(http_mock.request_sequence, [])
+        credentials.before_request.assert_not_called()
+
+    def test_http_credentials_universe_mismatch_with_env_var(self):
+        credentials = _make_universe_credentials(universe.DEFAULT_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        with mock.patch.dict(
+            "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
+        ):
+            with self.assertRaises(universe.UniverseMismatchError):
+                build(
+                    "zoo",
+                    "v1",
+                    http=http,
+                    cache_discovery=False,
+                    static_discovery=False,
+                )
+        self.assertEqual(http_mock.request_sequence, [])
+        credentials.before_request.assert_not_called()
+
+    def test_http_anonymous_credentials_in_universe(self):
+        http_mock = HttpMockSequence(
+            [({"status": "200"}, read_datafile("zoo.json", "rb"))]
+        )
+        http = google_auth_httplib2.AuthorizedHttp(
+            google.auth.credentials.AnonymousCredentials(), http=http_mock
+        )
+        zoo = build(
+            "zoo",
+            "v1",
+            http=http,
+            cache_discovery=False,
+            client_options={"universe_domain": self.FAKE_UNIVERSE},
+            static_discovery=False,
+        )
+        self.assertEqual(_requested_uris(http_mock), [self.V1_URI])
+        self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
+
+    def test_credentials_argument_in_universe(self):
+        credentials = _make_universe_credentials(self.FAKE_UNIVERSE)
+        discovery_http = HttpMockSequence(
+            [({"status": "200"}, read_datafile("zoo.json", "rb"))]
+        )
+        discovery_http.close = mock.Mock()
+        with mock.patch(
+            "googleapiclient.discovery.build_http", return_value=discovery_http
+        ):
+            zoo = build(
+                "zoo",
+                "v1",
+                credentials=credentials,
+                cache_discovery=False,
+                client_options={"universe_domain": self.FAKE_UNIVERSE},
+                static_discovery=False,
+            )
+        self.assertEqual(_requested_uris(discovery_http), [self.V1_URI])
+        # The discovery document is retrieved without credentials.
+        credentials.before_request.assert_not_called()
+        discovery_http.close.assert_called_once_with()
+        self.assertTrue(zoo._validate_credentials())
+
+
+class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
+    """Live discovery with a google-api-core version that predates universes."""
+
+    def setUp(self):
+        has_universe_patcher = mock.patch(
+            "googleapiclient.discovery.HAS_UNIVERSE", False
+        )
+        has_universe_patcher.start()
+        self.addCleanup(has_universe_patcher.stop)
+
+    def test_default_universe(self):
+        credentials = _make_universe_credentials("googleapis.com")
+        http_mock = HttpMockSequence(
+            [({"status": "200"}, read_datafile("zoo.json", "rb"))]
+        )
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        zoo = build(
+            "zoo", "v1", http=http, cache_discovery=False, static_discovery=False
+        )
+        validate_discovery_requests(self, http_mock, "zoo", "v1", V1_DISCOVERY_URI)
+        self.assertTrue(hasattr(zoo, "animals"))
+
+    def test_http_credentials_universe_raises_before_discovery(self):
+        credentials = _make_universe_credentials("foo.com")
+        http_mock = HttpMockSequence([])
+        http = google_auth_httplib2.AuthorizedHttp(credentials, http=http_mock)
+        with self.assertRaises(APICoreVersionError):
+            build("zoo", "v1", http=http, cache_discovery=False, static_discovery=False)
+        self.assertEqual(http_mock.request_sequence, [])
+        credentials.before_request.assert_not_called()
+
+    def test_client_options_universe_raises_before_discovery(self):
+        http = HttpMockSequence([])
+        with self.assertRaises(APICoreVersionError):
+            build(
+                "zoo",
+                "v1",
+                http=http,
+                developerKey="foo",
+                cache_discovery=False,
+                client_options={"universe_domain": "foo.com"},
+                static_discovery=False,
+            )
+        self.assertEqual(http.request_sequence, [])
+
+
+@unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
+class UniverseHelpers(unittest.TestCase):
+    FAKE_UNIVERSE = "foo.com"
+
+    def setUp(self):
+        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher.start()
+        self.addCleanup(environ_patcher.stop)
+        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+
+    @parameterized.expand(
+        [
+            ("defaults_to_default_universe", lambda: None, None, "googleapis.com"),
+            ("env_var_fallback", lambda: None, "foo.com", "foo.com"),
+            (
+                "dict_options",
+                lambda: {"universe_domain": "foo.com"},
+                None,
+                "foo.com",
+            ),
+            (
+                "mapping_proxy_options",
+                lambda: types.MappingProxyType({"universe_domain": "foo.com"}),
+                None,
+                "foo.com",
+            ),
+            (
+                "client_options_instance",
+                lambda: google.api_core.client_options.ClientOptions(
+                    universe_domain="foo.com"
+                ),
+                None,
+                "foo.com",
+            ),
+            (
+                "explicit_default_universe_overrides_env",
+                lambda: {"universe_domain": "googleapis.com"},
+                "foo.com",
+                "googleapis.com",
+            ),
+            (
+                "empty_client_options_falls_back_to_env",
+                lambda: google.api_core.client_options.ClientOptions(),
+                "foo.com",
+                "foo.com",
+            ),
+        ]
+    )
+    def test_resolve_client_universe_precedence(
+        self, _, make_client_options, env_value, expected
+    ):
+        if env_value is not None:
+            os.environ["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] = env_value
+
+        self.assertEqual(_resolve_client_universe(make_client_options()), expected)
+
+    @parameterized.expand(
+        [
+            ("empty_dict_universe", lambda: {"universe_domain": ""}, None),
+            (
+                "empty_client_options_universe",
+                lambda: google.api_core.client_options.ClientOptions(
+                    universe_domain=""
+                ),
+                None,
+            ),
+            ("empty_env_universe", lambda: None, ""),
+        ]
+    )
+    def test_resolve_client_universe_empty_raises(
+        self, _, make_client_options, env_value
+    ):
+        if env_value is not None:
+            os.environ["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] = env_value
+
+        with self.assertRaises(universe.EmptyUniverseError):
+            _resolve_client_universe(make_client_options())
+
+    def test_resolve_client_universe_without_universe_support(self):
+        with mock.patch("googleapiclient.discovery.HAS_UNIVERSE", False):
+            self.assertIsNone(_resolve_client_universe())
+            self.assertIsNone(_resolve_client_universe({}))
+            self.assertIsNone(
+                _resolve_client_universe(google.api_core.client_options.ClientOptions())
+            )
+            with self.assertRaises(APICoreVersionError):
+                _resolve_client_universe({"universe_domain": self.FAKE_UNIVERSE})
+            with self.assertRaises(APICoreVersionError):
+                _resolve_client_universe(
+                    google.api_core.client_options.ClientOptions(
+                        universe_domain=self.FAKE_UNIVERSE
+                    )
+                )
+
+    def test_validate_credentials_universe_accepts_matching_and_exempt_creds(self):
+        _validate_credentials_universe(self.FAKE_UNIVERSE, None)
+        _validate_credentials_universe(
+            self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
+        )
+        _validate_credentials_universe(
+            self.FAKE_UNIVERSE, _make_universe_credentials(self.FAKE_UNIVERSE)
+        )
+
+    def test_validate_credentials_universe_exempts_aio_anonymous_credentials(self):
+        aio_credentials = pytest.importorskip("google.auth.aio.credentials")
+        _validate_credentials_universe(
+            self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
+        )
+
+    def test_validate_credentials_universe_skips_uncached_compute_engine(self):
+        gce_credentials = google.auth.compute_engine.Credentials()
+        gce_credentials._universe_domain_cached = False
+        with mock.patch.object(
+            google.auth.compute_engine.Credentials,
+            "universe_domain",
+            new_callable=mock.PropertyMock,
+            side_effect=AssertionError("The metadata server must not be queried"),
+        ):
+            _validate_credentials_universe(self.FAKE_UNIVERSE, gce_credentials)
+
+    def test_validate_credentials_universe_validates_cached_compute_engine(self):
+        gce_credentials = google.auth.compute_engine.Credentials()
+        gce_credentials._universe_domain_cached = True
+        gce_credentials._universe_domain = "googleapis.com"
+
+        with self.assertRaises(universe.UniverseMismatchError):
+            _validate_credentials_universe(self.FAKE_UNIVERSE, gce_credentials)
+
+    def test_validate_credentials_universe_mismatch_raises(self):
+        with self.assertRaises(universe.UniverseMismatchError):
+            _validate_credentials_universe(
+                self.FAKE_UNIVERSE, _make_universe_credentials("googleapis.com")
+            )
 
 
 class DiscoveryRetryFromHttp(unittest.TestCase):
