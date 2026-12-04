@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.203.1](https://github.com/googleapis/google-api-python-client/compare/v2.203.0...v2.203.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* Retrieve the live discovery document from the client's universe domain ([#2862](https://github.com/googleapis/google-api-python-client/issues/2862)) ([9c50dc5](https://github.com/googleapis/google-api-python-client/commit/9c50dc5c752016852b836e5f0805acce37a1ab6f))
+
 ## [2.203.0](https://github.com/googleapis/google-api-python-client/compare/v2.202.0...v2.203.0) (2026-12-02)
 
 
