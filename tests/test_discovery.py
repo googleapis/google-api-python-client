@@ -34,14 +34,12 @@ import os
 import pickle
 import re
 import sys
-import types
 import unittest
 from unittest import mock
 import urllib
 
 import google.api_core.exceptions
 from google.auth import __version__ as auth_version
-import google.auth.compute_engine
 import google.auth.credentials
 from google.auth.exceptions import MutualTLSChannelError
 import google_auth_httplib2
@@ -80,9 +78,7 @@ from googleapiclient.discovery import (
     _fix_up_media_upload,
     _fix_up_method_description,
     _fix_up_parameters,
-    _resolve_client_universe,
     _urljoin,
-    _validate_credentials_universe,
     build,
     build_from_document,
     key2param,
@@ -1675,7 +1671,7 @@ class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
 
         has_universe_patcher = mock.patch(
-            "googleapiclient.discovery.HAS_UNIVERSE", False
+            "googleapiclient._universe.HAS_UNIVERSE", False
         )
         has_universe_patcher.start()
         self.addCleanup(has_universe_patcher.stop)
@@ -1739,150 +1735,6 @@ class DiscoveryFromHttpWithoutUniverseSupport(unittest.TestCase):
             )
         validate_discovery_requests(self, http, "zoo", "v1", V1_DISCOVERY_URI)
         self.assertTrue(hasattr(zoo, "animals"))
-
-
-@unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
-class UniverseHelpers(unittest.TestCase):
-    FAKE_UNIVERSE = "foo.com"
-
-    def setUp(self):
-        environ_patcher = mock.patch.dict("os.environ")
-        environ_patcher.start()
-        self.addCleanup(environ_patcher.stop)
-        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
-
-    @parameterized.expand(
-        [
-            ("defaults_to_default_universe", lambda: None, None, "googleapis.com"),
-            ("env_var_fallback", lambda: None, "foo.com", "foo.com"),
-            (
-                "dict_options",
-                lambda: {"universe_domain": "foo.com"},
-                None,
-                "foo.com",
-            ),
-            (
-                "mapping_proxy_options",
-                lambda: types.MappingProxyType({"universe_domain": "foo.com"}),
-                None,
-                "foo.com",
-            ),
-            (
-                "client_options_instance",
-                lambda: google.api_core.client_options.ClientOptions(
-                    universe_domain="foo.com"
-                ),
-                None,
-                "foo.com",
-            ),
-            (
-                "explicit_default_universe_overrides_env",
-                lambda: {"universe_domain": "googleapis.com"},
-                "foo.com",
-                "googleapis.com",
-            ),
-            (
-                "empty_client_options_falls_back_to_env",
-                lambda: google.api_core.client_options.ClientOptions(),
-                "foo.com",
-                "foo.com",
-            ),
-        ]
-    )
-    def test_resolve_client_universe_precedence(
-        self, _, make_client_options, env_value, expected
-    ):
-        if env_value is not None:
-            os.environ["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] = env_value
-
-        self.assertEqual(_resolve_client_universe(make_client_options()), expected)
-
-    @parameterized.expand(
-        [
-            ("empty_dict_universe", lambda: {"universe_domain": ""}, None),
-            (
-                "empty_client_options_universe",
-                lambda: google.api_core.client_options.ClientOptions(
-                    universe_domain=""
-                ),
-                None,
-            ),
-            ("empty_env_universe", lambda: None, ""),
-        ]
-    )
-    def test_resolve_client_universe_empty_raises(
-        self, _, make_client_options, env_value
-    ):
-        if env_value is not None:
-            os.environ["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] = env_value
-
-        with self.assertRaises(universe.EmptyUniverseError):
-            _resolve_client_universe(make_client_options())
-
-    def test_resolve_client_universe_without_universe_support(self):
-        with mock.patch("googleapiclient.discovery.HAS_UNIVERSE", False):
-            self.assertIsNone(_resolve_client_universe())
-            self.assertIsNone(_resolve_client_universe({}))
-            self.assertIsNone(
-                _resolve_client_universe(google.api_core.client_options.ClientOptions())
-            )
-            with mock.patch.dict(
-                "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "googleapis.com"}
-            ):
-                self.assertIsNone(_resolve_client_universe())
-            with mock.patch.dict(
-                "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": self.FAKE_UNIVERSE}
-            ):
-                with self.assertRaises(APICoreVersionError):
-                    _resolve_client_universe()
-            with self.assertRaises(APICoreVersionError):
-                _resolve_client_universe({"universe_domain": self.FAKE_UNIVERSE})
-            with self.assertRaises(APICoreVersionError):
-                _resolve_client_universe(
-                    google.api_core.client_options.ClientOptions(
-                        universe_domain=self.FAKE_UNIVERSE
-                    )
-                )
-
-    def test_validate_credentials_universe_accepts_matching_and_exempt_creds(self):
-        _validate_credentials_universe(self.FAKE_UNIVERSE, None)
-        _validate_credentials_universe(
-            self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
-        )
-        _validate_credentials_universe(
-            self.FAKE_UNIVERSE, _make_universe_credentials(self.FAKE_UNIVERSE)
-        )
-
-    def test_validate_credentials_universe_exempts_aio_anonymous_credentials(self):
-        aio_credentials = pytest.importorskip("google.auth.aio.credentials")
-        _validate_credentials_universe(
-            self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
-        )
-
-    def test_validate_credentials_universe_skips_uncached_compute_engine(self):
-        gce_credentials = google.auth.compute_engine.Credentials()
-        gce_credentials._universe_domain_cached = False
-        with mock.patch.object(
-            google.auth.compute_engine.Credentials,
-            "universe_domain",
-            new_callable=mock.PropertyMock,
-            side_effect=AssertionError("The metadata server must not be queried"),
-        ):
-            _validate_credentials_universe(self.FAKE_UNIVERSE, gce_credentials)
-
-    def test_validate_credentials_universe_validates_cached_compute_engine(self):
-        gce_credentials = google.auth.compute_engine.Credentials()
-        gce_credentials._universe_domain_cached = True
-        gce_credentials._universe_domain = "googleapis.com"
-
-        with self.assertRaises(universe.UniverseMismatchError):
-            _validate_credentials_universe(self.FAKE_UNIVERSE, gce_credentials)
-
-    def test_validate_credentials_universe_mismatch_raises(self):
-        with self.assertRaises(universe.UniverseMismatchError):
-            _validate_credentials_universe(
-                self.FAKE_UNIVERSE, _make_universe_credentials("googleapis.com")
-            )
 
 
 class DiscoveryRetryFromHttp(unittest.TestCase):
