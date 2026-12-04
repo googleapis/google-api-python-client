@@ -119,9 +119,21 @@ def validate_request_credentials_universe(
     during offline client initialization), this validates uncached Compute
     Engine credentials as well before the outbound request is sent.
 
-    ``None`` credentials are allowed unless ``allow_none_credentials`` is
-    ``False``, in which case they are compared as the default universe.
-    Returns ``True`` if the credentials are valid.
+    Args:
+        client_universe: The universe domain the request targets.
+        credentials: The credentials to check, or ``None`` if none are set.
+        allow_none_credentials: If ``True`` (default), ``None`` credentials
+            are treated as valid. If ``False``, they are checked as
+            default-universe credentials, so validation fails unless
+            ``client_universe`` is the default universe.
+
+    Returns:
+        bool: ``True`` if the request may be sent with these credentials.
+
+    Raises:
+        UniverseMismatchError: If the credentials belong to another universe.
+        APICoreVersionError: If google-api-core < 2.18.0 and the credentials
+            belong to a non-default universe.
     """
     if not HAS_UNIVERSE:
         # Without google.api_core.universe (< 2.18.0), the client can only
