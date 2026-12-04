@@ -730,7 +730,7 @@ def build_from_document(
                 base = mtls_endpoint
     else:
         # Check google-api-core >= 2.18.0 if credentials' universe != "googleapis.com".
-        http_credentials = getattr(http, "credentials", None)
+        http_credentials = _auth.get_credentials_from_http(http)
         _universe.check_api_core_compatible_with_credentials_universe(http_credentials)
 
     if model is None:
