@@ -30,6 +30,7 @@ from io import FileIO
 import json
 import logging
 import os
+import pickle
 import random
 import socket
 import ssl
@@ -2449,6 +2450,48 @@ class TestExecuteWithoutUniverseSupport(unittest.TestCase):
 
         self.assertEqual(callbacks.responses["1"], {"foo": 42})
         self.assertEqual(len(http_mock.request_sequence), 1)
+
+
+class TestExecuteWithoutUniverseAttribute(unittest.TestCase):
+    """Requests and batches created by an earlier release keep working."""
+
+    BATCH_HEADERS = {
+        "status": "200",
+        "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+    }
+
+    def test_request_created_before_universe_tracking(self):
+        request = HttpRequest(
+            HttpMockSequence([({"status": "200"}, "{}")]),
+            JsonModel().response,
+            "https://custom.example.com/resource",
+        )
+        # A request pickled by an earlier release has no _universe_domain.
+        del request.__dict__["_universe_domain"]
+        request = pickle.loads(pickle.dumps(request))
+
+        self.assertIsNone(request._universe_domain)
+        self.assertEqual(request.execute(), {})
+
+    def test_batch_created_before_universe_tracking(self):
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        # A batch pickled by an earlier release has no _universe_domain.
+        del batch.__dict__["_universe_domain"]
+        batch = pickle.loads(pickle.dumps(batch))
+        self.assertIsNone(batch._universe_domain)
+        callbacks = Callbacks()
+        batch.add(
+            HttpRequest(
+                None, JsonModel().response, "https://custom.example.com/resource"
+            ),
+            callback=callbacks.f,
+        )
+
+        batch.execute(
+            http=HttpMockSequence([(self.BATCH_HEADERS, BATCH_SINGLE_RESPONSE)])
+        )
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
 
 
 if __name__ == "__main__":

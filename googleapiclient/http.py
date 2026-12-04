@@ -964,6 +964,11 @@ class HttpRequest(object):
         # check its credentials against.
         self._universe_domain = None
 
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        # Objects pickled by an earlier release have no _universe_domain.
+        self.__dict__.setdefault("_universe_domain", None)
+
     @util.positional(1)
     def execute(self, http=None, num_retries=0):
         """Execute the request.
@@ -1358,6 +1363,11 @@ class BatchHttpRequest(object):
         self._universe_domain = (
             _universe.DEFAULT_UNIVERSE if batch_uri == _LEGACY_BATCH_URI else None
         )
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        # Objects pickled by an earlier release have no _universe_domain.
+        self.__dict__.setdefault("_universe_domain", None)
 
     def _validate_http_credentials(self, http):
         """Validate outer and per-request credentials before sending the batch."""
