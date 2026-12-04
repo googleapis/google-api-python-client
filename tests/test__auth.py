@@ -198,3 +198,8 @@ class TestGoogleAuthWithoutHttplib2(unittest.TestCase):
         credentials = mock.Mock(spec=google.auth.credentials.Credentials)
         with self.assertRaises(ValueError):
             _auth.authorized_http(credentials)
+
+
+class TestGetCredentialsFromHttp(unittest.TestCase):
+    def test_missing_request_attribute_returns_none(self):
+        self.assertIsNone(_auth.get_credentials_from_http(object()))

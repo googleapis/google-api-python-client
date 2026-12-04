@@ -52,6 +52,7 @@ from email.parser import FeedParser
 
 from googleapiclient import _auth
 from googleapiclient import _helpers as util
+from googleapiclient import _universe
 from googleapiclient.errors import (
     BatchError,
     HttpError,
@@ -817,6 +818,11 @@ class MediaIoBaseDownload(object):
             self._progress + self._chunksize - 1,
         )
         http = self._request.http
+        request_universe = getattr(self._request, "_universe_domain", None)
+        if request_universe is not None:
+            _universe.validate_request_credentials_universe(
+                request_universe, _auth.get_credentials_from_http(http)
+            )
 
         resp, content = _retry_request(
             http,
@@ -953,6 +959,15 @@ class HttpRequest(object):
         self._rand = random.random
         self._sleep = time.sleep
 
+        # Universe domain attached by the Resource that created this request;
+        # manually created requests have no universe attached.
+        self._universe_domain = None
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        # Objects pickled by an earlier release have no _universe_domain.
+        self.__dict__.setdefault("_universe_domain", None)
+
     @util.positional(1)
     def execute(self, http=None, num_retries=0):
         """Execute the request.
@@ -972,9 +987,17 @@ class HttpRequest(object):
         Raises:
           googleapiclient.errors.HttpError if the response was not a 2xx.
           httplib2.HttpLib2Error if a transport error has occurred.
+          google.api_core.universe.UniverseMismatchError if the credentials
+            attached to ``http`` belong to a different universe domain than the
+            client.
         """
         if http is None:
             http = self.http
+
+        if self._universe_domain is not None:
+            _universe.validate_request_credentials_universe(
+                self._universe_domain, _auth.get_credentials_from_http(http)
+            )
 
         if self.resumable:
             body = None
@@ -1071,6 +1094,11 @@ class HttpRequest(object):
         """
         if http is None:
             http = self.http
+
+        if self._universe_domain is not None:
+            _universe.validate_request_credentials_universe(
+                self._universe_domain, _auth.get_credentials_from_http(http)
+            )
 
         if self.resumable.size() is None:
             size = "*"
@@ -1226,7 +1254,7 @@ class HttpRequest(object):
         d = json.loads(s)
         if d["resumable"] is not None:
             d["resumable"] = MediaUpload.new_from_json(d["resumable"])
-        return HttpRequest(
+        req = HttpRequest(
             http,
             postproc,
             uri=d["uri"],
@@ -1236,6 +1264,8 @@ class HttpRequest(object):
             methodId=d["methodId"],
             resumable=d["resumable"],
         )
+        req._universe_domain = d.get("_universe_domain")
+        return req
 
     @staticmethod
     def null_postproc(resp, contents):
@@ -1325,6 +1355,49 @@ class BatchHttpRequest(object):
 
         # A map of id(Credentials) that have been refreshed.
         self._refreshed_credentials = {}
+
+        # Track the batch's universe domain. Resource.new_batch_http_request()
+        # stamps its universe domain here; any googleapis.com batch URI targets
+        # the default universe. Other custom URIs leave this as None.
+        self._universe_domain = (
+            _universe.DEFAULT_UNIVERSE
+            if _universe.is_googleapis_host(batch_uri)
+            else None
+        )
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        # Objects pickled by an earlier release have no _universe_domain.
+        self.__dict__.setdefault("_universe_domain", None)
+
+    def _validate_http_credentials(self, http):
+        """Validate outer and per-request credentials before sending the batch."""
+        # Collect unique credentials (outer http and per-subrequest http) and
+        # unique target universes (the batch endpoint and each subrequest) so
+        # cross-universe batches and mismatched overrides fail before any token
+        # refresh or network send.
+        creds_by_id = {}
+        for transport in (http, *(self._requests[i].http for i in self._order)):
+            creds = _auth.get_credentials_from_http(transport)
+            if creds is not None:
+                creds_by_id[id(creds)] = creds
+
+        # Skip None: a batch or request that was not built by a Resource has no
+        # universe to check against.
+        universes = dict.fromkeys(
+            u
+            for u in (
+                self._universe_domain,
+                *(
+                    getattr(self._requests[i], "_universe_domain", None)
+                    for i in self._order
+                ),
+            )
+            if u is not None
+        )
+        for target_universe in universes:
+            for creds in creds_by_id.values():
+                _universe.validate_request_credentials_universe(target_universe, creds)
 
     def _refresh_and_apply_credentials(self, request, http):
         """Refresh the credentials and apply to the request.
@@ -1634,6 +1707,8 @@ class BatchHttpRequest(object):
 
         if http is None:
             raise ValueError("Missing a valid http object.")
+
+        self._validate_http_credentials(http)
 
         # Special case for OAuth2Credentials-style objects which have not yet been
         # refreshed with an initial access_token.
