@@ -1644,7 +1644,9 @@ class Resource(object):
             credentials = getattr(self._http, "credentials", None)
             self._credentials_validated = (
                 _universe.validate_request_credentials_universe(
-                    self._universe_domain, credentials, allow_none=False
+                    self._universe_domain,
+                    credentials,
+                    allow_none_credentials=False,
                 )
             )
         return self._credentials_validated

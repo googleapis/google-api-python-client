@@ -231,7 +231,7 @@ class UniverseHelpersTest(unittest.TestCase):
             )
         with self.assertRaises(universe.UniverseMismatchError):
             _universe.validate_request_credentials_universe(
-                self.FAKE_UNIVERSE, None, allow_none=False
+                self.FAKE_UNIVERSE, None, allow_none_credentials=False
             )
 
     @unittest.skipUnless(
