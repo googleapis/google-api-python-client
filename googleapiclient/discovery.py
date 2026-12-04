@@ -1285,9 +1285,6 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
             resumable=resumable,
         )
         if isinstance(request, HttpRequest):
-            # self._universe_domain is unset on google-api-core < 2.18.0, where
-            # requests always target the default universe. Stamp a real value
-            # so that None only ever means "not built by a Resource".
             request._universe_domain = self._universe_domain or DEFAULT_UNIVERSE
         return request
 
