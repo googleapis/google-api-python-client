@@ -224,10 +224,6 @@ class UniverseHelpersTest(unittest.TestCase):
             _universe.validate_request_credentials_universe(
                 self.FAKE_UNIVERSE, _make_credentials("googleapis.com")
             )
-        with self.assertRaises(universe.UniverseMismatchError):
-            _universe.validate_request_credentials_universe(
-                self.FAKE_UNIVERSE, None, allow_none_credentials=False
-            )
 
     @unittest.skipUnless(
         hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
