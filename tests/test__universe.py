@@ -134,6 +134,18 @@ class UniverseHelpersTest(unittest.TestCase):
                 "foo.com",
                 "foo.com",
             ),
+            (
+                "strips_whitespace_in_dict_universe",
+                lambda: {"universe_domain": " foo.com "},
+                None,
+                "foo.com",
+            ),
+            (
+                "strips_whitespace_in_env_universe",
+                lambda: None,
+                " foo.com ",
+                "foo.com",
+            ),
         ]
     )
     def test_resolve_client_universe_precedence(
@@ -159,6 +171,8 @@ class UniverseHelpersTest(unittest.TestCase):
                 None,
             ),
             ("empty_env_universe", lambda: None, ""),
+            ("whitespace_dict_universe", lambda: {"universe_domain": "   "}, None),
+            ("whitespace_env_universe", lambda: None, "   "),
         ]
     )
     def test_resolve_client_universe_empty_raises(
@@ -250,6 +264,10 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
         )
         with mock.patch.dict(
             "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": "googleapis.com"}
+        ):
+            self.assertIsNone(self.legacy_universe.resolve_client_universe())
+        with mock.patch.dict(
+            "os.environ", {"GOOGLE_CLOUD_UNIVERSE_DOMAIN": " googleapis.com "}
         ):
             self.assertIsNone(self.legacy_universe.resolve_client_universe())
 

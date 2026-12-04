@@ -76,18 +76,28 @@ except ImportError:
                 "client_options must be a ClientOptions instance, Mapping, or None; "
                 f"got {type(client_options).__name__}"
             )
+        # Strip before checking/determine_domain so surrounding whitespace is
+        # removed from non-empty values even on older google-api-core releases.
+        stripped_options = (
+            options_universe.strip()
+            if isinstance(options_universe, str)
+            else options_universe
+        )
         env_universe = os.getenv(GOOGLE_CLOUD_UNIVERSE_DOMAIN)
+        stripped_env = (
+            env_universe.strip() if isinstance(env_universe, str) else env_universe
+        )
         if not HAS_UNIVERSE:
             # Older google-api-core (< 2.18.0) cannot route to non-default
             # universes; fail before any request if a universe is configured.
-            if options_universe is not None or (
-                env_universe is not None and env_universe != DEFAULT_UNIVERSE
+            if stripped_options is not None or (
+                stripped_env is not None and stripped_env != DEFAULT_UNIVERSE
             ):
                 raise APICoreVersionError
             return None
         return api_core_universe.determine_domain(
-            options_universe,
-            env_universe,
+            stripped_options,
+            stripped_env,
         )
 
 

@@ -271,6 +271,10 @@ def build(
       google.api_core.universe.UniverseMismatchError: if `static_discovery` is
         False and the credentials of `http` or `credentials` belong to a
         different universe domain than the client.
+      google.api_core.universe.EmptyUniverseError: if the configured universe
+        domain is empty.
+      googleapiclient.discovery.APICoreVersionError: if universe features
+        are configured with `google-api-core < 2.18.0`.
     """
     params = {"api": serviceName, "apiVersion": version}
 
@@ -1419,7 +1423,7 @@ class Resource(object):
         resourceDesc,
         rootDesc,
         schema,
-        universe_domain=DEFAULT_UNIVERSE if HAS_UNIVERSE else "",
+        universe_domain=DEFAULT_UNIVERSE if _universe.HAS_UNIVERSE else "",
     ):
         """Build a Resource from the API description.
 
