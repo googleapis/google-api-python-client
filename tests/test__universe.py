@@ -92,15 +92,10 @@ class UniverseHelpersTest(unittest.TestCase):
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
         os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
 
-    def test_prefers_upstream_helpers_when_available(self):
+    def test_prefers_upstream_resolve_client_universe_when_available(self):
         if hasattr(universe, "resolve_client_universe"):
             self.assertIs(
                 _universe.resolve_client_universe, universe.resolve_client_universe
-            )
-        if hasattr(universe, "validate_credentials_universe"):
-            self.assertIs(
-                _universe.validate_credentials_universe,
-                universe.validate_credentials_universe,
             )
 
     @parameterized.expand(
@@ -187,65 +182,45 @@ class UniverseHelpersTest(unittest.TestCase):
             with self.assertRaises(TypeError):
                 fn("invalid")
 
-    def test_validate_credentials_universe_accepts_matching_and_exempt_creds(self):
-        for fn in (
-            _universe.validate_credentials_universe,
-            self.fallback_universe.validate_credentials_universe,
-        ):
-            fn(self.FAKE_UNIVERSE, None)
-            fn(self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials())
-            fn(self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE))
+    def test_validate_request_credentials_universe_accepts_matching_and_exempt(self):
+        _universe.validate_request_credentials_universe(self.FAKE_UNIVERSE, None)
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
+        )
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE)
+        )
 
-    def test_validate_credentials_universe_exempts_aio_anonymous_credentials(self):
+    def test_validate_request_credentials_universe_exempts_aio_anonymous(self):
         aio_credentials = pytest.importorskip("google.auth.aio.credentials")
-        for fn in (
-            _universe.validate_credentials_universe,
-            self.fallback_universe.validate_credentials_universe,
-        ):
-            fn(self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials())
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
+        )
+
+    def test_validate_request_credentials_universe_mismatch_raises(self):
+        with self.assertRaises(universe.UniverseMismatchError):
+            _universe.validate_request_credentials_universe(
+                self.FAKE_UNIVERSE, _make_credentials("googleapis.com")
+            )
 
     @unittest.skipUnless(
         hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
         "google-auth >= 2.28.0 is required",
     )
-    def test_validate_credentials_universe_skips_uncached_compute_engine(self):
+    def test_validate_request_credentials_universe_checks_uncached_compute_engine(self):
         gce_credentials = google.auth.compute_engine.Credentials()
         gce_credentials._universe_domain_cached = False
         with mock.patch.object(
             google.auth.compute_engine.Credentials,
             "universe_domain",
             new_callable=mock.PropertyMock,
-            side_effect=AssertionError("The metadata server must not be queried"),
-        ):
-            for fn in (
-                _universe.validate_credentials_universe,
-                self.fallback_universe.validate_credentials_universe,
-            ):
-                fn(self.FAKE_UNIVERSE, gce_credentials)
-
-    @unittest.skipUnless(
-        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
-        "google-auth >= 2.28.0 is required",
-    )
-    def test_validate_credentials_universe_validates_cached_compute_engine(self):
-        gce_credentials = google.auth.compute_engine.Credentials()
-        gce_credentials._universe_domain_cached = True
-        gce_credentials._universe_domain = "googleapis.com"
-
-        for fn in (
-            _universe.validate_credentials_universe,
-            self.fallback_universe.validate_credentials_universe,
-        ):
+            return_value="googleapis.com",
+        ) as mock_universe_domain:
             with self.assertRaises(universe.UniverseMismatchError):
-                fn(self.FAKE_UNIVERSE, gce_credentials)
-
-    def test_validate_credentials_universe_mismatch_raises(self):
-        for fn in (
-            _universe.validate_credentials_universe,
-            self.fallback_universe.validate_credentials_universe,
-        ):
-            with self.assertRaises(universe.UniverseMismatchError):
-                fn(self.FAKE_UNIVERSE, _make_credentials("googleapis.com"))
+                _universe.validate_request_credentials_universe(
+                    self.FAKE_UNIVERSE, gce_credentials
+                )
+        mock_universe_domain.assert_called_once_with()
 
 
 class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
@@ -315,13 +290,15 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
                 _make_credentials(self.FAKE_UNIVERSE)
             )
 
-    def test_validate_credentials_universe_delegates_without_universe_support(self):
-        self.legacy_universe.validate_credentials_universe(None, None)
-        self.legacy_universe.validate_credentials_universe(
+    def test_validate_request_credentials_universe_delegates_without_universe_support(
+        self,
+    ):
+        self.legacy_universe.validate_request_credentials_universe(None, None)
+        self.legacy_universe.validate_request_credentials_universe(
             None, _make_credentials("googleapis.com")
         )
         with self.assertRaises(_universe.APICoreVersionError):
-            self.legacy_universe.validate_credentials_universe(
+            self.legacy_universe.validate_request_credentials_universe(
                 None, _make_credentials(self.FAKE_UNIVERSE)
             )
 

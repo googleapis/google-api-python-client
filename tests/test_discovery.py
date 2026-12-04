@@ -42,6 +42,7 @@ import urllib
 import google.api_core
 import google.api_core.exceptions
 from google.auth import __version__ as auth_version
+import google.auth.compute_engine
 import google.auth.credentials
 from google.auth.exceptions import MutualTLSChannelError
 import google_auth_httplib2
@@ -1649,6 +1650,36 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
         )
         self.assertEqual(_requested_uris(http_mock), [self.V1_URI])
         self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
+
+    @unittest.skipUnless(
+        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
+        "google-auth >= 2.28.0 is required",
+    )
+    def test_http_uncached_compute_engine_credentials_mismatch_raises_before_discovery(
+        self,
+    ):
+        gce_credentials = google.auth.compute_engine.Credentials()
+        gce_credentials._universe_domain_cached = False
+        gce_credentials.before_request = mock.Mock()
+        http_mock = HttpMockSequence([])
+        http = google_auth_httplib2.AuthorizedHttp(gce_credentials, http=http_mock)
+        with mock.patch.object(
+            google.auth.compute_engine.Credentials,
+            "universe_domain",
+            new_callable=mock.PropertyMock,
+            return_value=self.FAKE_UNIVERSE,
+        ) as mock_universe_domain:
+            with self.assertRaises(universe.UniverseMismatchError):
+                build(
+                    "zoo",
+                    "v1",
+                    http=http,
+                    cache_discovery=False,
+                    static_discovery=False,
+                )
+        mock_universe_domain.assert_called_once_with()
+        self.assertEqual(http_mock.request_sequence, [])
+        gce_credentials.before_request.assert_not_called()
 
     def test_credentials_argument_in_universe(self):
         credentials = _make_universe_credentials(self.FAKE_UNIVERSE)

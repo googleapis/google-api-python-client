@@ -297,7 +297,7 @@ def build(
         credentials_to_validate = (
             getattr(http, "credentials", None) if http is not None else credentials
         )
-        _universe.validate_credentials_universe(
+        _universe.validate_request_credentials_universe(
             universe_domain, credentials_to_validate
         )
 

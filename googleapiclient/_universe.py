@@ -14,15 +14,15 @@
 
 """Universe domain compatibility helpers.
 
-Prefers ``google.api_core.universe`` helpers when available (>= 2.45.0) and
-falls back to local copies for older ``google-api-core`` releases.
+Prefers ``google.api_core.universe.resolve_client_universe`` when available
+(>= 2.45.0) and falls back to a local copy for older ``google-api-core``
+releases.
 """
 
 import collections.abc
 import os
 
 from google.api_core import client_options as client_options_lib
-from google.auth import compute_engine
 from google.auth import credentials as google_auth_credentials
 
 GOOGLE_CLOUD_UNIVERSE_DOMAIN = "GOOGLE_CLOUD_UNIVERSE_DOMAIN"
@@ -91,29 +91,30 @@ except ImportError:
         )
 
 
-try:
-    from google.api_core.universe import validate_credentials_universe
-except ImportError:
-    # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
-    # google.api_core.universe.validate_credentials_universe once minimum allowed
-    # google-api-core version exceeds 2.44.0.
-    def validate_credentials_universe(client_universe, credentials):
-        """Validate that resolved client credentials match ``client_universe``."""
-        if not HAS_UNIVERSE:
-            check_api_core_compatible_with_credentials_universe(credentials)
-            return
-        if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
-            return
-        if isinstance(credentials, compute_engine.Credentials) and not getattr(
-            credentials, "_universe_domain_cached", False
-        ):
-            return
-        api_core_universe.compare_domains(client_universe, credentials)
-
-
 def check_api_core_compatible_with_credentials_universe(credentials):
     """Raise APICoreVersionError if credentials require universe support."""
     if not HAS_UNIVERSE:
         credentials_universe = getattr(credentials, "universe_domain", None)
         if credentials_universe and credentials_universe != DEFAULT_UNIVERSE:
             raise APICoreVersionError
+
+
+def validate_request_credentials_universe(client_universe, credentials):
+    """Validate credentials immediately before making a network request.
+
+    Unlike ``google.api_core.universe.validate_credentials_universe`` (which
+    skips uncached Compute Engine credentials to avoid metadata server calls
+    during offline client initialization), this validates uncached Compute
+    Engine credentials as well before the outbound request is sent.
+    """
+    if not HAS_UNIVERSE:
+        # Without google.api_core.universe (< 2.18.0), the client can only
+        # target the default universe; reject non-default credentials.
+        check_api_core_compatible_with_credentials_universe(credentials)
+        return
+    if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
+        return
+    # Intentionally call compare_domains directly rather than
+    # google.api_core.universe.validate_credentials_universe so uncached
+    # Compute Engine credentials are checked before attaching a token.
+    api_core_universe.compare_domains(client_universe, credentials)
