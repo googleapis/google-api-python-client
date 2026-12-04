@@ -1640,6 +1640,9 @@ class DiscoveryFromHttpUniverse(unittest.TestCase):
         )
         self.assertEqual(_requested_uris(http_mock), [self.V2_URI])
         self.assertEqual(zoo._universe_domain, self.FAKE_UNIVERSE)
+        self.assertTrue(zoo._validate_credentials())
+        request = zoo.animals().list()
+        self.assertEqual(request._universe_domain, self.FAKE_UNIVERSE)
 
     @unittest.skipUnless(
         hasattr(google.auth.compute_engine.Credentials, "universe_domain"),

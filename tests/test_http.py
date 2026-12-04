@@ -22,6 +22,7 @@ from __future__ import absolute_import
 
 __author__ = "jcgregorio@google.com (Joe Gregorio)"
 
+import importlib.util
 import io
 from io import FileIO
 
@@ -38,9 +39,22 @@ import unittest
 from unittest import mock
 import urllib
 
+import google.api_core
+import google.auth.compute_engine
+import google.auth.credentials
+import google_auth_httplib2
 import httplib2
+from parameterized import parameterized
 
-from googleapiclient.discovery import build
+try:
+    from google.api_core import universe
+
+    HAS_UNIVERSE = True
+except ImportError:
+    HAS_UNIVERSE = False
+
+from googleapiclient import _universe
+from googleapiclient.discovery import APICoreVersionError, build, build_from_document
 from googleapiclient.errors import BatchError, HttpError, InvalidChunkSizeError
 from googleapiclient.http import (
     DEFAULT_CHUNK_SIZE,
@@ -1887,6 +1901,481 @@ class TestMediaUploadSerialization(unittest.TestCase):
                     ValueError, "Serialized MediaFileUpload data must be a JSON object."
                 ):
                     MediaFileUpload.from_json(payload)
+
+
+def _make_universe_credentials(universe_domain):
+    credentials = mock.Mock(spec=google.auth.credentials.Credentials)
+    credentials.universe_domain = universe_domain
+    credentials.valid = True
+    credentials.expired = False
+    return credentials
+
+
+def _read_datafile(filename):
+    with open(datafile(filename), "r") as f:
+        return f.read()
+
+
+@unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
+class TestExecuteUniverseValidation(unittest.TestCase):
+    """Per-request execute(http=...) and batch overrides validate universe_domain."""
+
+    FAKE_UNIVERSE = "foo.com"
+    OTHER_UNIVERSE = "bar.com"
+
+    def setUp(self):
+        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher.start()
+        self.addCleanup(environ_patcher.stop)
+        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+        os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
+
+    def _build_zoo(self, universe_domain=None, credentials_universe=None):
+        if credentials_universe is None:
+            credentials_universe = universe_domain or universe.DEFAULT_UNIVERSE
+        client_options = (
+            {"universe_domain": universe_domain}
+            if universe_domain is not None
+            else None
+        )
+        http = google_auth_httplib2.AuthorizedHttp(
+            _make_universe_credentials(credentials_universe),
+            http=HttpMockSequence([]),
+        )
+        return build_from_document(
+            _read_datafile("zoo.json"),
+            http=http,
+            client_options=client_options,
+        )
+
+    def _make_authorized_http(self, universe_domain, responses=(), valid=True):
+        creds = _make_universe_credentials(universe_domain)
+        creds.valid = valid
+        http_mock = HttpMockSequence(list(responses))
+        http = google_auth_httplib2.AuthorizedHttp(creds, http=http_mock)
+        return http, creds, http_mock
+
+    def _assert_mismatch_raises(self, fn, creds, http_mock, check_refresh=False):
+        with self.assertRaises(universe.UniverseMismatchError):
+            fn()
+        self.assertEqual(http_mock.request_sequence, [])
+        creds.before_request.assert_not_called()
+        if check_refresh:
+            creds.refresh.assert_not_called()
+
+    @parameterized.expand(
+        [
+            ("custom_creds_on_default_resource", None, "foo.com"),
+            ("default_creds_on_custom_resource", "foo.com", "googleapis.com"),
+            ("other_universe_creds_on_custom_resource", "foo.com", "bar.com"),
+        ]
+    )
+    def test_http_request_execute_http_override_mismatch_raises(
+        self, _, resource_universe, override_universe
+    ):
+        request = self._build_zoo(universe_domain=resource_universe).animals().list()
+        override_http, override_creds, http_mock = self._make_authorized_http(
+            override_universe
+        )
+        self._assert_mismatch_raises(
+            lambda: request.execute(http=override_http), override_creds, http_mock
+        )
+
+    def test_http_request_execute_http_override_matching_universe_succeeds(self):
+        request = self._build_zoo(universe_domain=self.FAKE_UNIVERSE).animals().list()
+        override_http, _, http_mock = self._make_authorized_http(
+            self.FAKE_UNIVERSE, responses=[({"status": "200"}, '{"items": []}')]
+        )
+
+        self.assertEqual(request.execute(http=override_http), {"items": []})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+        self.assertIn(self.FAKE_UNIVERSE, http_mock.request_sequence[0][0])
+
+    def test_http_request_execute_http_override_anonymous_and_unauthenticated_succeed(
+        self,
+    ):
+        request = self._build_zoo(universe_domain=self.FAKE_UNIVERSE).animals().list()
+
+        anon_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        anon_http = google_auth_httplib2.AuthorizedHttp(
+            google.auth.credentials.AnonymousCredentials(), http=anon_mock
+        )
+        self.assertEqual(request.execute(http=anon_http), {})
+        self.assertEqual(len(anon_mock.request_sequence), 1)
+
+        plain_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        self.assertEqual(request.execute(http=plain_mock), {})
+        self.assertEqual(len(plain_mock.request_sequence), 1)
+
+    @unittest.skipUnless(
+        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
+        "google-auth >= 2.28.0 is required",
+    )
+    def test_http_request_execute_http_override_uncached_compute_engine_mismatch(self):
+        request = self._build_zoo().animals().list()
+
+        gce_creds = google.auth.compute_engine.Credentials()
+        gce_creds._universe_domain_cached = False
+        gce_creds.before_request = mock.Mock()
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(gce_creds, http=http_mock)
+
+        with mock.patch.object(
+            google.auth.compute_engine.Credentials,
+            "universe_domain",
+            new_callable=mock.PropertyMock,
+            return_value=self.FAKE_UNIVERSE,
+        ) as mock_universe_domain:
+            self._assert_mismatch_raises(
+                lambda: request.execute(http=override_http), gce_creds, http_mock
+            )
+
+        mock_universe_domain.assert_called_once_with()
+
+    def test_http_request_mutated_http_attribute_mismatch_raises(self):
+        request = self._build_zoo().animals().list()
+        request.http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(request.execute, creds, http_mock)
+
+    def test_http_request_next_page_preserves_universe_validation(self):
+        gdu_http, _, _ = self._make_authorized_http(universe.DEFAULT_UNIVERSE)
+        drive = build_from_document(_read_datafile("drive.json"), http=gdu_http)
+        request = drive.changes().list(pageToken="1")
+        next_request = drive.changes().list_next(
+            request, {"nextPageToken": "next-token"}
+        )
+
+        override_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(
+            lambda: next_request.execute(http=override_http), creds, http_mock
+        )
+
+    def test_http_request_to_from_json_preserves_universe_validation(self):
+        request = self._build_zoo().animals().list()
+        mismatched_http, creds, http_mock = self._make_authorized_http(
+            self.FAKE_UNIVERSE
+        )
+        restored = HttpRequest.from_json(
+            request.to_json(), mismatched_http, request.postproc
+        )
+        self._assert_mismatch_raises(restored.execute, creds, http_mock)
+
+    def test_http_request_next_chunk_http_override_mismatch_raises(self):
+        upload = MediaInMemoryUpload(
+            b"hello world", mimetype="text/plain", resumable=True
+        )
+        request = self._build_zoo().animals().insert(body={}, media_body=upload)
+        override_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(
+            lambda: request.next_chunk(http=override_http), creds, http_mock
+        )
+
+    def test_media_download_next_chunk_mutated_http_mismatch_raises(self):
+        request = self._build_zoo().animals().get_media(name="Lion")
+        request.http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        download = MediaIoBaseDownload(io.BytesIO(), request)
+        self._assert_mismatch_raises(download.next_chunk, creds, http_mock)
+
+    def test_standalone_http_request_without_universe_allows_custom_credentials(self):
+        http, _, http_mock = self._make_authorized_http(
+            self.FAKE_UNIVERSE, responses=[({"status": "200"}, "{}")]
+        )
+        request = HttpRequest(
+            http, JsonModel().response, "https://custom.example.com/resource"
+        )
+        self.assertEqual(request.execute(), {})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+
+    @parameterized.expand(
+        [
+            ("custom_creds_on_default_batch", None, "foo.com"),
+            ("default_creds_on_custom_batch", "foo.com", "googleapis.com"),
+            ("other_universe_creds_on_custom_batch", "foo.com", "bar.com"),
+        ]
+    )
+    def test_batch_execute_http_override_mismatch_raises(
+        self, _, resource_universe, override_universe
+    ):
+        zoo = self._build_zoo(universe_domain=resource_universe)
+        batch = zoo.new_batch_http_request()
+        batch.add(zoo.animals().list())
+
+        override_http, creds, http_mock = self._make_authorized_http(
+            override_universe, valid=False
+        )
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=override_http),
+            creds,
+            http_mock,
+            check_refresh=True,
+        )
+
+    def test_batch_execute_http_override_matching_universe_succeeds(self):
+        zoo = self._build_zoo(universe_domain=self.FAKE_UNIVERSE)
+        batch = zoo.new_batch_http_request()
+        callbacks = Callbacks()
+        batch.add(zoo.animals().list(), callback=callbacks.f)
+
+        batch_response = (
+            {
+                "status": "200",
+                "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+            },
+            BATCH_SINGLE_RESPONSE,
+        )
+        override_http, _, http_mock = self._make_authorized_http(
+            self.FAKE_UNIVERSE, responses=[batch_response]
+        )
+
+        batch.execute(http=override_http)
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+        self.assertIn(self.FAKE_UNIVERSE, http_mock.request_sequence[0][0])
+
+    def test_batch_execute_http_override_anonymous_succeeds(self):
+        zoo = self._build_zoo(universe_domain=self.FAKE_UNIVERSE)
+        batch = zoo.new_batch_http_request()
+        callbacks = Callbacks()
+        batch.add(zoo.animals().list(), callback=callbacks.f)
+
+        anon_mock = HttpMockSequence(
+            [
+                (
+                    {
+                        "status": "200",
+                        "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+                    },
+                    BATCH_SINGLE_RESPONSE,
+                )
+            ]
+        )
+        anon_http = google_auth_httplib2.AuthorizedHttp(
+            google.auth.credentials.AnonymousCredentials(), http=anon_mock
+        )
+
+        batch.execute(http=anon_http)
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+        self.assertEqual(len(anon_mock.request_sequence), 1)
+
+    @unittest.skipUnless(
+        hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
+        "google-auth >= 2.28.0 is required",
+    )
+    def test_batch_execute_http_override_uncached_compute_engine_mismatch(self):
+        zoo = self._build_zoo()
+        batch = zoo.new_batch_http_request()
+        batch.add(zoo.animals().list())
+
+        gce_creds = google.auth.compute_engine.Credentials()
+        gce_creds._universe_domain_cached = False
+        gce_creds.before_request = mock.Mock()
+        gce_creds.refresh = mock.Mock()
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(gce_creds, http=http_mock)
+
+        with mock.patch.object(
+            google.auth.compute_engine.Credentials,
+            "universe_domain",
+            new_callable=mock.PropertyMock,
+            return_value=self.FAKE_UNIVERSE,
+        ) as mock_universe_domain:
+            self._assert_mismatch_raises(
+                lambda: batch.execute(http=override_http),
+                gce_creds,
+                http_mock,
+                check_refresh=True,
+            )
+
+        mock_universe_domain.assert_called_once_with()
+
+    def test_batch_execute_cross_universe_subrequest_raises(self):
+        batch = self._build_zoo().new_batch_http_request()
+        batch.add(self._build_zoo(universe_domain=self.FAKE_UNIVERSE).animals().list())
+
+        gdu_http, creds, http_mock = self._make_authorized_http(
+            universe.DEFAULT_UNIVERSE
+        )
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=gdu_http), creds, http_mock
+        )
+
+    def test_batch_execute_legacy_batch_with_custom_universe_override_raises(self):
+        batch = BatchHttpRequest()
+        batch.add(
+            HttpRequest(
+                None, JsonModel().response, "https://www.googleapis.com/zoo/v1/animals"
+            )
+        )
+        tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=tpc_http), creds, http_mock
+        )
+
+    def test_batch_execute_custom_uri_uses_subrequest_universe(self):
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        batch.add(self._build_zoo().animals().list())
+
+        tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
+        self._assert_mismatch_raises(
+            lambda: batch.execute(http=tpc_http), creds, http_mock
+        )
+
+
+class TestExecuteWithoutUniverseSupport(unittest.TestCase):
+    """Per-request execute(http=...) on google-api-core < 2.18.0."""
+
+    FAKE_UNIVERSE = "foo.com"
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "_universe_no_universe_http_test", _universe.__file__
+        )
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(
+            "sys.modules", {"google.api_core.universe": None}
+        ), mock.patch.dict(google.api_core.__dict__):
+            google.api_core.__dict__.pop("universe", None)
+            spec.loader.exec_module(module)
+        module.APICoreVersionError = APICoreVersionError
+        cls.legacy_universe = module
+
+    def setUp(self):
+        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher.start()
+        self.addCleanup(environ_patcher.stop)
+        os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
+        os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
+
+        discovery_patcher = mock.patch(
+            "googleapiclient.discovery._universe", self.legacy_universe
+        )
+        http_patcher = mock.patch(
+            "googleapiclient.http._universe", self.legacy_universe
+        )
+        discovery_patcher.start()
+        http_patcher.start()
+        self.addCleanup(discovery_patcher.stop)
+        self.addCleanup(http_patcher.stop)
+
+    def test_http_request_execute_http_override_custom_universe_raises(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        request = zoo.animals().list()
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+
+        with self.assertRaises(APICoreVersionError):
+            request.execute(http=override_http)
+
+        self.assertEqual(http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_http_request_next_chunk_http_override_custom_universe_raises(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        upload = MediaInMemoryUpload(b"hello", mimetype="text/plain", resumable=True)
+        request = zoo.animals().insert(body={}, media_body=upload)
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+
+        with self.assertRaises(APICoreVersionError):
+            request.next_chunk(http=override_http)
+
+        self.assertEqual(http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_batch_execute_http_override_custom_universe_raises(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        batch = zoo.new_batch_http_request()
+        batch.add(zoo.animals().list())
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        override_http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+
+        with self.assertRaises(APICoreVersionError):
+            batch.execute(http=override_http)
+
+        self.assertEqual(http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_batch_execute_subrequest_custom_universe_raises(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        batch = zoo.new_batch_http_request()
+        req = zoo.animals().list()
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        req.http = google_auth_httplib2.AuthorizedHttp(
+            tpc_creds, http=HttpMockSequence([])
+        )
+        batch.add(req)
+
+        gdu_http_mock = HttpMockSequence([])
+        gdu_http = google_auth_httplib2.AuthorizedHttp(
+            _make_universe_credentials("googleapis.com"), http=gdu_http_mock
+        )
+
+        with self.assertRaises(APICoreVersionError):
+            batch.execute(http=gdu_http)
+
+        self.assertEqual(gdu_http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_http_request_execute_default_universe_succeeds(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        request = zoo.animals().list()
+
+        gdu_creds = _make_universe_credentials("googleapis.com")
+        http_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        override_http = google_auth_httplib2.AuthorizedHttp(gdu_creds, http=http_mock)
+
+        self.assertEqual(request.execute(http=override_http), {})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+
+    def test_batch_execute_default_universe_succeeds(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        batch = zoo.new_batch_http_request()
+        callbacks = Callbacks()
+        batch.add(zoo.animals().list(), callback=callbacks.f)
+
+        gdu_creds = _make_universe_credentials("googleapis.com")
+        http_mock = HttpMockSequence(
+            [
+                (
+                    {
+                        "status": "200",
+                        "content-type": 'multipart/mixed; boundary="batch_foobarbaz"',
+                    },
+                    BATCH_SINGLE_RESPONSE,
+                )
+            ]
+        )
+        override_http = google_auth_httplib2.AuthorizedHttp(gdu_creds, http=http_mock)
+
+        batch.execute(http=override_http)
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+        self.assertEqual(len(http_mock.request_sequence), 1)
+
+    def test_media_download_next_chunk_custom_universe_raises(self):
+        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
+        request = zoo.animals().get_media(name="Lion")
+
+        tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
+        http_mock = HttpMockSequence([])
+        request.http = google_auth_httplib2.AuthorizedHttp(tpc_creds, http=http_mock)
+        download = MediaIoBaseDownload(io.BytesIO(), request)
+
+        with self.assertRaises(APICoreVersionError):
+            download.next_chunk()
+
+        self.assertEqual(http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
 
 
 if __name__ == "__main__":

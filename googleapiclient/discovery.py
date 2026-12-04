@@ -1274,7 +1274,7 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
                     url = _add_query_parameter(url, "uploadType", "multipart")
 
         logger.debug("URL being requested: %s %s" % (httpMethod, url))
-        return self._requestBuilder(
+        request = self._requestBuilder(
             self._http,
             model.response,
             url,
@@ -1284,6 +1284,9 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
             methodId=methodId,
             resumable=resumable,
         )
+        if isinstance(request, HttpRequest):
+            request._universe_domain = self._universe_domain
+        return request
 
     docs = [methodDesc.get("description", DEFAULT_METHOD_DOC), "\n\n"]
     if len(parameters.argmap) > 0:
@@ -1534,7 +1537,9 @@ class Resource(object):
                 Returns:
                   A BatchHttpRequest object based on the discovery document.
                 """
-                return BatchHttpRequest(callback=callback, batch_uri=batch_uri)
+                batch = BatchHttpRequest(callback=callback, batch_uri=batch_uri)
+                batch._universe_domain = self._universe_domain
+                return batch
 
             self._set_dynamic_attr("new_batch_http_request", new_batch_http_request)
 
@@ -1635,18 +1640,13 @@ class Resource(object):
         Raises:
             UniverseMismatchError: If the configured universe domain is not valid.
         """
-        credentials = getattr(self._http, "credentials", None)
-
-        self._credentials_validated = (
-            (
-                self._credentials_validated
-                or _universe.api_core_universe.compare_domains(
-                    self._universe_domain, credentials
+        if not self._credentials_validated:
+            credentials = getattr(self._http, "credentials", None)
+            self._credentials_validated = (
+                _universe.validate_request_credentials_universe(
+                    self._universe_domain, credentials, allow_none=False
                 )
             )
-            if _universe.HAS_UNIVERSE
-            else True
-        )
         return self._credentials_validated
 
 
