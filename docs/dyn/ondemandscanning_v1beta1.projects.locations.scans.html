@@ -101,7 +101,7 @@ Args:
       &quot;architecture&quot;: &quot;A String&quot;, # The architecture of the package.
       &quot;binarySourceInfo&quot;: [ # A bundle containing the binary and source information.
         {
-          &quot;binaryVersion&quot;: { # The binary package. This is significant when the source is different than the binary itself. Historically if they&#x27;ve differed, we&#x27;ve stored the name of the source and its version in the package/version fields, but we should also store the binary package info, as that&#x27;s what&#x27;s actually installed. See b/175908657#comment15.
+          &quot;binaryVersion&quot;: { # The binary package. This is significant when the source is different than the binary itself. Historically if they&#x27;ve differed, we&#x27;ve stored the name of the source and its version in the package/version fields, but we should also store the binary package info, as that&#x27;s what&#x27;s actually installed.
             &quot;licenses&quot;: [ # The licenses associated with this package. Note that this has to go on the PackageVersion level, because we can have cases with images with the same source having different licences. E.g. in Alpine, musl and musl-utils both have the same origin musl, but have different sets of licenses.
               &quot;A String&quot;,
             ],
@@ -134,10 +134,58 @@ Args:
       &quot;fileLocation&quot;: [ # The path to the jar file / go binary file.
         { # Indicates the location at which a package was found.
           &quot;filePath&quot;: &quot;A String&quot;, # For jars that are contained inside .war files, this filepath can indicate the path to war file combined with the path to jar file.
+          &quot;layerDetails&quot;: { # Details about the layer a package was found in.
+            &quot;attributes&quot;: [ # Attributes attached to this layer by plugins.
+              { # An attribute attached to a layer by a plugin.
+                &quot;plugin&quot;: &quot;A String&quot;, # The name of the plugin that generated this attribute.
+                &quot;value&quot;: &quot;A String&quot;, # The value of the attribute, with a meaning defined by the plugin.
+              },
+            ],
+            &quot;baseImages&quot;: [ # The base images the layer is found within.
+              { # BaseImage describes a base image of a container image.
+                &quot;layerCount&quot;: 42, # The number of layers that the base image is composed of.
+                &quot;name&quot;: &quot;A String&quot;, # The name of the base image.
+                &quot;registry&quot;: &quot;A String&quot;, # The registry in which the base image is from.
+                &quot;repository&quot;: &quot;A String&quot;, # The repository name in which the base image is from.
+              },
+            ],
+            &quot;chainId&quot;: &quot;A String&quot;, # The layer chain ID (sha256 hash) of the layer in the container image. https://github.com/opencontainers/image-spec/blob/main/config.md#layer-chainid
+            &quot;command&quot;: &quot;A String&quot;, # The layer build command that was used to build the layer. This may not be found in all layers depending on how the container image is built.
+            &quot;diffId&quot;: &quot;A String&quot;, # The diff ID (sha256 hash) of the layer in the container image.
+            &quot;index&quot;: 42, # The index of the layer in the container image.
+          },
+          &quot;lineNumber&quot;: 42, # Line number in the file where the package is found. Applies only to source repository scanning. Note: this field is marked as `optional` in other corresponding protos, but in edition 2023, the &quot;optional&quot; keyword is redundant.
         },
       ],
       &quot;hashDigest&quot;: &quot;A String&quot;, # HashDigest stores the SHA512 hash digest of the jar file if the package is of type Maven. This field will be unset for non Maven packages.
-      &quot;licenses&quot;: [ # The list of licenses found that are related to a given package. Note that licenses may also be stored on the BinarySourceInfo. If there is no BinarySourceInfo (because there&#x27;s no concept of source vs binary), then it will be stored here, while if there are BinarySourceInfos, it will be stored there, as one source can have multiple binaries with different licenses.
+      &quot;ingestionSources&quot;: [ # The list of sources that were scanned to find this package. This can be a Docker image, an SBOM attachment, or both, for example.
+        { # Indicates where an extracted package originates from.
+          &quot;attachmentUri&quot;: &quot;A String&quot;, # The attachment URI that this package was extracted from.
+          &quot;resourceUrl&quot;: &quot;A String&quot;, # The resource URL of the resource that was scanned to find this package.
+          &quot;source&quot;: &quot;A String&quot;,
+        },
+      ],
+      &quot;layerDetails&quot;: { # Details about the layer a package was found in. # Deprecated: Layer details are captured per file location in FileLocation.layer_details. Top-level layer details is not persisted.
+        &quot;attributes&quot;: [ # Attributes attached to this layer by plugins.
+          { # An attribute attached to a layer by a plugin.
+            &quot;plugin&quot;: &quot;A String&quot;, # The name of the plugin that generated this attribute.
+            &quot;value&quot;: &quot;A String&quot;, # The value of the attribute, with a meaning defined by the plugin.
+          },
+        ],
+        &quot;baseImages&quot;: [ # The base images the layer is found within.
+          { # BaseImage describes a base image of a container image.
+            &quot;layerCount&quot;: 42, # The number of layers that the base image is composed of.
+            &quot;name&quot;: &quot;A String&quot;, # The name of the base image.
+            &quot;registry&quot;: &quot;A String&quot;, # The registry in which the base image is from.
+            &quot;repository&quot;: &quot;A String&quot;, # The repository name in which the base image is from.
+          },
+        ],
+        &quot;chainId&quot;: &quot;A String&quot;, # The layer chain ID (sha256 hash) of the layer in the container image. https://github.com/opencontainers/image-spec/blob/main/config.md#layer-chainid
+        &quot;command&quot;: &quot;A String&quot;, # The layer build command that was used to build the layer. This may not be found in all layers depending on how the container image is built.
+        &quot;diffId&quot;: &quot;A String&quot;, # The diff ID (sha256 hash) of the layer in the container image.
+        &quot;index&quot;: 42, # The index of the layer in the container image.
+      },
+      &quot;licenses&quot;: [ # Deprecated: Top-level licenses is not persisted in the legacy Packages table. Licenses are captured in BinarySourceInfo or PackagesV2.
         &quot;A String&quot;,
       ],
       &quot;maintainer&quot;: { # The maintainer of the package.
@@ -150,7 +198,7 @@ Args:
       &quot;osVersion&quot;: &quot;A String&quot;, # The version of the OS Used to generate the cpe_uri for OS packages
       &quot;package&quot;: &quot;A String&quot;, # The package being analysed for vulnerabilities
       &quot;packageType&quot;: &quot;A String&quot;, # The type of package: os, maven, go, etc.
-      &quot;patchedCve&quot;: [ # CVEs that this package is no longer vulnerable to go/drydock-dd-custom-binary-scanning
+      &quot;patchedCve&quot;: [ # CVEs that this package is no longer vulnerable to
         &quot;A String&quot;,
       ],
       &quot;sourceVersion&quot;: { # DEPRECATED

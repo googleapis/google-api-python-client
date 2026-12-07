@@ -17,7 +17,7 @@ import shutil
 
 import nox
 
-BLACK_VERSION = "black==22.3.0"
+BLACK_VERSION = "black==23.7.0"
 ISORT_VERSION = "isort==5.10.1"
 BLACK_PATHS = [
     "apiclient",
@@ -30,6 +30,8 @@ BLACK_PATHS = [
     "owlbot.py",
     "setup.py",
 ]
+
+DEFAULT_PYTHON_VERSION = "3.14"
 
 test_dependencies = [
     "django>=2.0.0",
@@ -45,8 +47,23 @@ test_dependencies = [
     "coverage",
 ]
 
+nox.options.sessions = [
+    "unit-3.10",
+    "unit-3.11",
+    "unit-3.12",
+    "unit-3.13",
+    "unit-3.14",
+    "unit-3.15",
+    "lint",
+    "format",
+    "scripts",
+]
 
-@nox.session(python=["3.7"])
+# Error if a python version is missing
+nox.options.error_on_missing_interpreters = True
+
+
+@nox.session(python=DEFAULT_PYTHON_VERSION)
 def lint(session):
     session.install("flake8")
     session.run(
@@ -60,7 +77,7 @@ def lint(session):
     )
 
 
-@nox.session(python="3.8")
+@nox.session(python=DEFAULT_PYTHON_VERSION)
 def format(session):
     """
     Run isort to sort imports. Then run black
@@ -80,7 +97,7 @@ def format(session):
     )
 
 
-@nox.session(python=["3.7", "3.8", "3.9", "3.10", "3.11", "3.12"])
+@nox.session(python=["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"])
 @nox.parametrize(
     "oauth2client",
     [
@@ -104,9 +121,11 @@ def unit(session, oauth2client):
     session.install("setuptools", "wheel")
     session.run("python3", "setup.py", "bdist_wheel")
     session.install(os.path.join("dist", os.listdir("dist").pop()))
+    root_dir = os.path.dirname(os.path.realpath(__file__))
+    constraints_path = str(f"{root_dir}/testing/constraints-{session.python}.txt")
+    session.install("-r", constraints_path)
 
     # Run tests from a different directory to test the package artifacts
-    root_dir = os.path.dirname(os.path.realpath(__file__))
     temp_dir = session.create_tmp()
     session.chdir(temp_dir)
     shutil.copytree(os.path.join(root_dir, "tests"), "tests")
@@ -126,20 +145,21 @@ def unit(session, oauth2client):
     )
 
 
-@nox.session(python=["3.9"])
+@nox.session(python=DEFAULT_PYTHON_VERSION)
 def scripts(session):
     session.install(*test_dependencies)
     session.install("-e", ".")
     session.install("-r", "scripts/requirements.txt")
 
     # Run py.test against the unit tests.
+    # TODO(https://github.com/googleapis/google-api-python-client/issues/2132): Add tests for describe.py
     session.run(
         "py.test",
         "--quiet",
         "--cov=scripts",
         "--cov-config=.coveragerc",
         "--cov-report=",
-        "--cov-fail-under=91",
+        "--cov-fail-under=90",
         "scripts",
         *session.posargs,
     )

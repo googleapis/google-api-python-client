@@ -87,7 +87,7 @@ h1, h2, h3 {
   <code><a href="#list">list(driveId=None, includeCorpusRemovals=None, includeDeleted=None, includeItemsFromAllDrives=None, includeLabels=None, includePermissionsForView=None, includeSubscribed=None, includeTeamDriveItems=None, maxResults=None, pageToken=None, spaces=None, startChangeId=None, supportsAllDrives=None, supportsTeamDrives=None, teamDriveId=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Lists the changes for a user or shared drive.</p>
 <p class="toc_element">
-  <code><a href="#list_next">list_next()</a></code></p>
+  <code><a href="#list_next">list_next(previous_request, previous_response)</a></code></p>
 <p class="firstline">Retrieves the next page of results.</p>
 <p class="toc_element">
   <code><a href="#watch">watch(body=None, driveId=None, includeCorpusRemovals=None, includeDeleted=None, includeItemsFromAllDrives=None, includeLabels=None, includePermissionsForView=None, includeSubscribed=None, includeTeamDriveItems=None, maxResults=None, pageToken=None, spaces=None, startChangeId=None, supportsAllDrives=None, supportsTeamDrives=None, teamDriveId=None, x__xgafv=None)</a></code></p>
@@ -183,8 +183,10 @@ Returns:
       &quot;canCopy&quot;: True or False, # Output only. Whether the current user can copy this file. For an item in a shared drive, whether the current user can copy non-folder descendants of this item, or this item itself if it is not a folder.
       &quot;canDelete&quot;: True or False, # Output only. Whether the current user can delete this file.
       &quot;canDeleteChildren&quot;: True or False, # Output only. Whether the current user can delete children of this folder. This is false when the item is not a folder. Only populated for items in shared drives.
+      &quot;canDisableInheritedPermissions&quot;: True or False, # Output only. Whether a user can disable inherited permissions.
       &quot;canDownload&quot;: True or False, # Output only. Whether the current user can download this file.
       &quot;canEdit&quot;: True or False, # Output only. Whether the current user can edit this file. Other factors may limit the type of changes a user can make to a file. For example, see `canChangeCopyRequiresWriterPermission` or `canModifyContent`.
+      &quot;canEnableInheritedPermissions&quot;: True or False, # Output only. Whether a user can re-enable inherited permissions.
       &quot;canListChildren&quot;: True or False, # Output only. Whether the current user can list the children of this folder. This is always false when the item is not a folder.
       &quot;canModifyContent&quot;: True or False, # Output only. Whether the current user can modify the content of this file.
       &quot;canModifyContentRestriction&quot;: True or False, # Deprecated: Output only. Use one of `canModifyEditorContentRestriction`, `canModifyOwnerContentRestriction` or `canRemoveContentRestriction`.
@@ -214,6 +216,18 @@ Returns:
       &quot;canTrashChildren&quot;: True or False, # Output only. Whether the current user can trash children of this folder. This is false when the item is not a folder. Only populated for items in shared drives.
       &quot;canUntrash&quot;: True or False, # Output only. Whether the current user can restore this file from trash.
     },
+    &quot;clientEncryptionDetails&quot;: { # Details about the client-side encryption applied to the file. # Client Side Encryption related details. Contains details about the encryption state of the file and details regarding the encryption mechanism that clients need to use when decrypting the contents of this item. This will only be present on files and not on folders or shortcuts.
+      &quot;decryptionMetadata&quot;: { # Representation of the CSE DecryptionMetadata. # The metadata used for client-side operations.
+        &quot;aes256GcmChunkSize&quot;: &quot;A String&quot;, # Chunk size used if content was encrypted with the AES 256 GCM Cipher. Possible values are: - default - small
+        &quot;encryptionResourceKeyHash&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded HMAC-SHA256 digest of the resource metadata with its DEK (Data Encryption Key); see https://developers.google.com/workspace/cse/reference
+        &quot;jwt&quot;: &quot;A String&quot;, # The signed JSON Web Token (JWT) which can be used to authorize the requesting user with the Key ACL Service (KACLS). The JWT asserts that the requesting user has at least read permissions on the file.
+        &quot;kaclsId&quot;: &quot;A String&quot;, # The ID of the KACLS (Key ACL Service) used to encrypt the file.
+        &quot;kaclsName&quot;: &quot;A String&quot;, # The name of the KACLS (Key ACL Service) used to encrypt the file.
+        &quot;keyFormat&quot;: &quot;A String&quot;, # Key format for the unwrapped key. Must be `tinkAesGcmKey`.
+        &quot;wrappedKey&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded wrapped key used to encrypt the contents of the file.
+      },
+      &quot;encryptionState&quot;: &quot;A String&quot;, # The encryption state of the file. The values expected here are: - encrypted - unencrypted
+    },
     &quot;contentRestrictions&quot;: [ # Restrictions for accessing the content of the file. Only populated if such a restriction exists.
       { # A restriction for accessing the content of the file.
         &quot;ownerRestricted&quot;: True or False, # Whether the content restriction can only be modified or removed by a user who owns the file. For files in shared drives, any user with `organizer` capabilities can modify or remove this content restriction.
@@ -221,12 +235,12 @@ Returns:
         &quot;reason&quot;: &quot;A String&quot;, # Reason for why the content of the file is restricted. This is only mutable on requests that also set `readOnly=true`.
         &quot;restrictingUser&quot;: { # Information about a Drive user. # Output only. The user who set the content restriction. Only populated if `readOnly` is true.
           &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
           &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
           &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-            &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+            &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
           },
         },
         &quot;restrictionDate&quot;: &quot;A String&quot;, # The time at which the content restriction was set (formatted RFC 3339 timestamp). Only populated if readOnly is true.
@@ -287,6 +301,7 @@ Returns:
     &quot;indexableText&quot;: { # Indexable text attributes for the file (can only be written)
       &quot;text&quot;: &quot;A String&quot;, # The text to be indexed for this file.
     },
+    &quot;inheritedPermissionsDisabled&quot;: True or False, # Whether this file has inherited permissions disabled. Inherited permissions are enabled by default.
     &quot;isAppAuthorized&quot;: True or False, # Output only. Whether the file was created or opened by the requesting app.
     &quot;kind&quot;: &quot;drive#file&quot;, # Output only. The type of file. This is always `drive#file`.
     &quot;labelInfo&quot;: { # Output only. An overview of the labels on the file.
@@ -311,12 +326,12 @@ Returns:
               &quot;user&quot;: [ # Only present if `valueType` is `user`.
                 { # Information about a Drive user.
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-                  &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+                  &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
                   &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-                  &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-                  &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+                  &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+                  &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
                   &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-                    &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+                    &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
                   },
                 },
               ],
@@ -337,14 +352,14 @@ Returns:
       &quot;trashed&quot;: True or False, # Whether this file has been trashed. This label applies to all users accessing the file; however, only owners are allowed to see and untrash files.
       &quot;viewed&quot;: True or False, # Whether this file has been viewed by this user.
     },
-    &quot;lastModifyingUser&quot;: { # Information about a Drive user. # Output only. The last user to modify this file.
+    &quot;lastModifyingUser&quot;: { # Information about a Drive user. # Output only. The last user to modify this file. This field is only populated when the last modification was performed by a signed-in user.
       &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
       &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
       &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-        &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+        &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
       },
     },
     &quot;lastModifyingUserName&quot;: &quot;A String&quot;, # Output only. Name of the last user to modify this file.
@@ -369,17 +384,17 @@ Returns:
     &quot;owners&quot;: [ # Output only. The owner of this file. Only certain legacy files may have more than one owner. This field isn&#x27;t populated for items in shared drives.
       { # Information about a Drive user.
         &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-        &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+        &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
         &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-        &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-        &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+        &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+        &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
         &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-          &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+          &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
         },
       },
     ],
-    &quot;parents&quot;: [ # Collection of parent folders which contain this file. If not specified as part of an insert request, the file will be placed directly in the user&#x27;s My Drive folder. If not specified as part of a copy request, the file will inherit any discoverable parents of the source file. Update requests can also use the `addParents` and `removeParents` parameters to modify the parents list.
-      { # A reference to a file&#x27;s parent. Some resource methods (such as `parents.get`) require a `parentId`. Use the `parents.list` method to retrieve the ID for a parent.
+    &quot;parents&quot;: [ # The ID of the parent folder containing the file. A file can only have one parent folder; specifying multiple parents isn&#x27;t supported. If not specified as part of an insert request, the file is placed directly in the user&#x27;s My Drive folder. If not specified as part of a copy request, the file inherits any discoverable parent of the source file. Update requests must use the `addParents` and `removeParents` parameters to modify the parents list.
+      { # A reference to a file&#x27;s parent. A file can only have one parent folder; specifying multiple parents isn&#x27;t supported. Some resource methods (such as `parents.get`) require a `parentId`. Use the `parents.list` method to retrieve the ID for a parent.
         &quot;id&quot;: &quot;A String&quot;, # The ID of the parent.
         &quot;isRoot&quot;: True or False, # Output only. Whether or not the parent is the root folder.
         &quot;kind&quot;: &quot;drive#parentReference&quot;, # Output only. This is always `drive#parentReference`.
@@ -402,16 +417,17 @@ Returns:
         &quot;etag&quot;: &quot;A String&quot;, # Output only. The ETag of the permission.
         &quot;expirationDate&quot;: &quot;A String&quot;, # The time at which this permission will expire (RFC 3339 date-time). Expiration dates have the following restrictions: - They can only be set on user and group permissions - The date must be in the future - The date cannot be more than a year in the future - The date can only be set on drive.permissions.update or drive.permissions.patch requests
         &quot;id&quot;: &quot;A String&quot;, # The ID of the user this permission refers to, and identical to the `permissionId` in the About and Files resources. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
+        &quot;inheritedPermissionsDisabled&quot;: True or False, # When true, only organizers, owners, and users with permissions added directly on the item can access it.
         &quot;kind&quot;: &quot;drive#permission&quot;, # Output only. This is always `drive#permission`.
         &quot;name&quot;: &quot;A String&quot;, # Output only. The name for this permission.
         &quot;pendingOwner&quot;: True or False, # Whether the account associated with this permission is a pending owner. Only populated for `user` type permissions for files that are not in a shared drive.
-        &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this shared drive item are inherited or directly on this item. This is an output-only field which is present only for shared drive items.
+        &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this item are inherited or directly on this item.
           {
             &quot;additionalRoles&quot;: [ # Output only. Additional roles for this user. Only `commenter` is currently possible, though more may be supported in the future.
               &quot;A String&quot;,
             ],
-            &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated. This is an output-only field.
-            &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is an output-only field.
+            &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated.
+            &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is only populated for items in shared drives.
             &quot;permissionType&quot;: &quot;A String&quot;, # Output only. The permission type for this user. While new values may be added in future, the following are currently possible: * `file` * `member`
             &quot;role&quot;: &quot;A String&quot;, # Output only. The primary role for this user. While new values may be added in the future, the following are currently possible: * `organizer` * `fileOrganizer` * `writer` * `reader`
           },
@@ -432,7 +448,7 @@ Returns:
         ],
         &quot;type&quot;: &quot;A String&quot;, # The account type. Allowed values are: * `user` * `group` * `domain` * `anyone`
         &quot;value&quot;: &quot;A String&quot;, # The email address or domain name for the entity. This is used during inserts and is not populated in responses. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
-        &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. `published` is the only supported value.
+        &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. published and metadata are the only supported values. - published: The permission&#x27;s role is published_reader. - metadata: The item is only visible to the metadata view because the item has limited access and the scope has at least read access to the parent. Note: The metadata view is currently only supported on folders.
         &quot;withLink&quot;: True or False, # Whether the link is required for this permission.
       },
     ],
@@ -456,16 +472,16 @@ Returns:
     &quot;sharedWithMeDate&quot;: &quot;A String&quot;, # Time at which this file was shared with the user (formatted RFC 3339 timestamp).
     &quot;sharingUser&quot;: { # Information about a Drive user. # Output only. User that shared the item with the current user, if available.
       &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
       &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
       &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-        &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+        &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
       },
     },
-    &quot;shortcutDetails&quot;: { # Shortcut file details. Only populated for shortcut files, which have the mimeType field set to `application/vnd.google-apps.shortcut`.
-      &quot;targetId&quot;: &quot;A String&quot;, # The ID of the file that this shortcut points to.
+    &quot;shortcutDetails&quot;: { # Shortcut file details. Only populated for shortcut files, which have the mimeType field set to `application/vnd.google-apps.shortcut`. Can only be set on `files.insert` requests.
+      &quot;targetId&quot;: &quot;A String&quot;, # The ID of the file that this shortcut points to. Can only be set on `files.insert` requests.
       &quot;targetMimeType&quot;: &quot;A String&quot;, # Output only. The MIME type of the file that this shortcut points to. The value of this field is a snapshot of the target&#x27;s MIME type, captured when the shortcut is created.
       &quot;targetResourceKey&quot;: &quot;A String&quot;, # Output only. The ResourceKey for the target file.
     },
@@ -477,18 +493,18 @@ Returns:
       &quot;image&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded bytes of the thumbnail image. It should conform to RFC 4648 section 5.
       &quot;mimeType&quot;: &quot;A String&quot;, # The MIME type of the thumbnail.
     },
-    &quot;thumbnailLink&quot;: &quot;A String&quot;, # Output only. A short-lived link to the file&#x27;s thumbnail, if available. Typically lasts on the order of hours. Only populated when the requesting app can access the file&#x27;s content. If the file isn&#x27;t shared publicly, the URL returned in `Files.thumbnailLink` must be fetched using a credentialed request.
+    &quot;thumbnailLink&quot;: &quot;A String&quot;, # Output only. A short-lived link to the file&#x27;s thumbnail, if available. Typically lasts on the order of hours. Not intended for direct usage on web applications due to [Cross-Origin Resource Sharing (CORS)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS), consider using a proxy server. Only populated when the requesting app can access the file&#x27;s content. If the file isn&#x27;t shared publicly, the URL returned in `Files.thumbnailLink` must be fetched using a credentialed request.
     &quot;thumbnailVersion&quot;: &quot;A String&quot;, # Output only. The thumbnail version for use in thumbnail cache invalidation.
     &quot;title&quot;: &quot;A String&quot;, # The title of this file. Note that for immutable items such as the top level folders of shared drives, My Drive root folder, and Application Data folder the title is constant.
     &quot;trashedDate&quot;: &quot;A String&quot;, # The time that the item was trashed (formatted RFC 3339 timestamp). Only populated for items in shared drives.
     &quot;trashingUser&quot;: { # Information about a Drive user. # Output only. If the file has been explicitly trashed, the user who trashed it. Only populated for items in shared drives.
       &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
       &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
       &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-        &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+        &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
       },
     },
     &quot;userPermission&quot;: { # A permission for a file. A permission grants a user, group, domain, or the world access to a file or a folder hierarchy. Some resource methods (such as `permissions.update`) require a `permissionId`. Use the `permissions.list` method to retrieve the ID for a file, folder, or shared drive. # Output only. The permissions for the authenticated user on this file.
@@ -502,16 +518,17 @@ Returns:
       &quot;etag&quot;: &quot;A String&quot;, # Output only. The ETag of the permission.
       &quot;expirationDate&quot;: &quot;A String&quot;, # The time at which this permission will expire (RFC 3339 date-time). Expiration dates have the following restrictions: - They can only be set on user and group permissions - The date must be in the future - The date cannot be more than a year in the future - The date can only be set on drive.permissions.update or drive.permissions.patch requests
       &quot;id&quot;: &quot;A String&quot;, # The ID of the user this permission refers to, and identical to the `permissionId` in the About and Files resources. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
+      &quot;inheritedPermissionsDisabled&quot;: True or False, # When true, only organizers, owners, and users with permissions added directly on the item can access it.
       &quot;kind&quot;: &quot;drive#permission&quot;, # Output only. This is always `drive#permission`.
       &quot;name&quot;: &quot;A String&quot;, # Output only. The name for this permission.
       &quot;pendingOwner&quot;: True or False, # Whether the account associated with this permission is a pending owner. Only populated for `user` type permissions for files that are not in a shared drive.
-      &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this shared drive item are inherited or directly on this item. This is an output-only field which is present only for shared drive items.
+      &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this item are inherited or directly on this item.
         {
           &quot;additionalRoles&quot;: [ # Output only. Additional roles for this user. Only `commenter` is currently possible, though more may be supported in the future.
             &quot;A String&quot;,
           ],
-          &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated. This is an output-only field.
-          &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is an output-only field.
+          &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated.
+          &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is only populated for items in shared drives.
           &quot;permissionType&quot;: &quot;A String&quot;, # Output only. The permission type for this user. While new values may be added in future, the following are currently possible: * `file` * `member`
           &quot;role&quot;: &quot;A String&quot;, # Output only. The primary role for this user. While new values may be added in the future, the following are currently possible: * `organizer` * `fileOrganizer` * `writer` * `reader`
         },
@@ -532,7 +549,7 @@ Returns:
       ],
       &quot;type&quot;: &quot;A String&quot;, # The account type. Allowed values are: * `user` * `group` * `domain` * `anyone`
       &quot;value&quot;: &quot;A String&quot;, # The email address or domain name for the entity. This is used during inserts and is not populated in responses. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
-      &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. `published` is the only supported value.
+      &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. published and metadata are the only supported values. - published: The permission&#x27;s role is published_reader. - metadata: The item is only visible to the metadata view because the item has limited access and the scope has at least read access to the parent. Note: The metadata view is currently only supported on folders.
       &quot;withLink&quot;: True or False, # Whether the link is required for this permission.
     },
     &quot;version&quot;: &quot;A String&quot;, # Output only. A monotonically increasing version number for the file. This reflects every change made to the file on the server, even those not visible to the requesting user.
@@ -722,8 +739,10 @@ Returns:
           &quot;canCopy&quot;: True or False, # Output only. Whether the current user can copy this file. For an item in a shared drive, whether the current user can copy non-folder descendants of this item, or this item itself if it is not a folder.
           &quot;canDelete&quot;: True or False, # Output only. Whether the current user can delete this file.
           &quot;canDeleteChildren&quot;: True or False, # Output only. Whether the current user can delete children of this folder. This is false when the item is not a folder. Only populated for items in shared drives.
+          &quot;canDisableInheritedPermissions&quot;: True or False, # Output only. Whether a user can disable inherited permissions.
           &quot;canDownload&quot;: True or False, # Output only. Whether the current user can download this file.
           &quot;canEdit&quot;: True or False, # Output only. Whether the current user can edit this file. Other factors may limit the type of changes a user can make to a file. For example, see `canChangeCopyRequiresWriterPermission` or `canModifyContent`.
+          &quot;canEnableInheritedPermissions&quot;: True or False, # Output only. Whether a user can re-enable inherited permissions.
           &quot;canListChildren&quot;: True or False, # Output only. Whether the current user can list the children of this folder. This is always false when the item is not a folder.
           &quot;canModifyContent&quot;: True or False, # Output only. Whether the current user can modify the content of this file.
           &quot;canModifyContentRestriction&quot;: True or False, # Deprecated: Output only. Use one of `canModifyEditorContentRestriction`, `canModifyOwnerContentRestriction` or `canRemoveContentRestriction`.
@@ -753,6 +772,18 @@ Returns:
           &quot;canTrashChildren&quot;: True or False, # Output only. Whether the current user can trash children of this folder. This is false when the item is not a folder. Only populated for items in shared drives.
           &quot;canUntrash&quot;: True or False, # Output only. Whether the current user can restore this file from trash.
         },
+        &quot;clientEncryptionDetails&quot;: { # Details about the client-side encryption applied to the file. # Client Side Encryption related details. Contains details about the encryption state of the file and details regarding the encryption mechanism that clients need to use when decrypting the contents of this item. This will only be present on files and not on folders or shortcuts.
+          &quot;decryptionMetadata&quot;: { # Representation of the CSE DecryptionMetadata. # The metadata used for client-side operations.
+            &quot;aes256GcmChunkSize&quot;: &quot;A String&quot;, # Chunk size used if content was encrypted with the AES 256 GCM Cipher. Possible values are: - default - small
+            &quot;encryptionResourceKeyHash&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded HMAC-SHA256 digest of the resource metadata with its DEK (Data Encryption Key); see https://developers.google.com/workspace/cse/reference
+            &quot;jwt&quot;: &quot;A String&quot;, # The signed JSON Web Token (JWT) which can be used to authorize the requesting user with the Key ACL Service (KACLS). The JWT asserts that the requesting user has at least read permissions on the file.
+            &quot;kaclsId&quot;: &quot;A String&quot;, # The ID of the KACLS (Key ACL Service) used to encrypt the file.
+            &quot;kaclsName&quot;: &quot;A String&quot;, # The name of the KACLS (Key ACL Service) used to encrypt the file.
+            &quot;keyFormat&quot;: &quot;A String&quot;, # Key format for the unwrapped key. Must be `tinkAesGcmKey`.
+            &quot;wrappedKey&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded wrapped key used to encrypt the contents of the file.
+          },
+          &quot;encryptionState&quot;: &quot;A String&quot;, # The encryption state of the file. The values expected here are: - encrypted - unencrypted
+        },
         &quot;contentRestrictions&quot;: [ # Restrictions for accessing the content of the file. Only populated if such a restriction exists.
           { # A restriction for accessing the content of the file.
             &quot;ownerRestricted&quot;: True or False, # Whether the content restriction can only be modified or removed by a user who owns the file. For files in shared drives, any user with `organizer` capabilities can modify or remove this content restriction.
@@ -760,12 +791,12 @@ Returns:
             &quot;reason&quot;: &quot;A String&quot;, # Reason for why the content of the file is restricted. This is only mutable on requests that also set `readOnly=true`.
             &quot;restrictingUser&quot;: { # Information about a Drive user. # Output only. The user who set the content restriction. Only populated if `readOnly` is true.
               &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-              &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+              &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
               &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-              &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-              &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+              &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+              &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
               &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-                &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+                &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
               },
             },
             &quot;restrictionDate&quot;: &quot;A String&quot;, # The time at which the content restriction was set (formatted RFC 3339 timestamp). Only populated if readOnly is true.
@@ -826,6 +857,7 @@ Returns:
         &quot;indexableText&quot;: { # Indexable text attributes for the file (can only be written)
           &quot;text&quot;: &quot;A String&quot;, # The text to be indexed for this file.
         },
+        &quot;inheritedPermissionsDisabled&quot;: True or False, # Whether this file has inherited permissions disabled. Inherited permissions are enabled by default.
         &quot;isAppAuthorized&quot;: True or False, # Output only. Whether the file was created or opened by the requesting app.
         &quot;kind&quot;: &quot;drive#file&quot;, # Output only. The type of file. This is always `drive#file`.
         &quot;labelInfo&quot;: { # Output only. An overview of the labels on the file.
@@ -850,12 +882,12 @@ Returns:
                   &quot;user&quot;: [ # Only present if `valueType` is `user`.
                     { # Information about a Drive user.
                       &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-                      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+                      &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
                       &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-                      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-                      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+                      &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+                      &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
                       &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-                        &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+                        &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
                       },
                     },
                   ],
@@ -876,14 +908,14 @@ Returns:
           &quot;trashed&quot;: True or False, # Whether this file has been trashed. This label applies to all users accessing the file; however, only owners are allowed to see and untrash files.
           &quot;viewed&quot;: True or False, # Whether this file has been viewed by this user.
         },
-        &quot;lastModifyingUser&quot;: { # Information about a Drive user. # Output only. The last user to modify this file.
+        &quot;lastModifyingUser&quot;: { # Information about a Drive user. # Output only. The last user to modify this file. This field is only populated when the last modification was performed by a signed-in user.
           &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
           &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
           &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-            &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+            &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
           },
         },
         &quot;lastModifyingUserName&quot;: &quot;A String&quot;, # Output only. Name of the last user to modify this file.
@@ -908,17 +940,17 @@ Returns:
         &quot;owners&quot;: [ # Output only. The owner of this file. Only certain legacy files may have more than one owner. This field isn&#x27;t populated for items in shared drives.
           { # Information about a Drive user.
             &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-            &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+            &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
             &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-            &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-            &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+            &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+            &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
             &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-              &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+              &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
             },
           },
         ],
-        &quot;parents&quot;: [ # Collection of parent folders which contain this file. If not specified as part of an insert request, the file will be placed directly in the user&#x27;s My Drive folder. If not specified as part of a copy request, the file will inherit any discoverable parents of the source file. Update requests can also use the `addParents` and `removeParents` parameters to modify the parents list.
-          { # A reference to a file&#x27;s parent. Some resource methods (such as `parents.get`) require a `parentId`. Use the `parents.list` method to retrieve the ID for a parent.
+        &quot;parents&quot;: [ # The ID of the parent folder containing the file. A file can only have one parent folder; specifying multiple parents isn&#x27;t supported. If not specified as part of an insert request, the file is placed directly in the user&#x27;s My Drive folder. If not specified as part of a copy request, the file inherits any discoverable parent of the source file. Update requests must use the `addParents` and `removeParents` parameters to modify the parents list.
+          { # A reference to a file&#x27;s parent. A file can only have one parent folder; specifying multiple parents isn&#x27;t supported. Some resource methods (such as `parents.get`) require a `parentId`. Use the `parents.list` method to retrieve the ID for a parent.
             &quot;id&quot;: &quot;A String&quot;, # The ID of the parent.
             &quot;isRoot&quot;: True or False, # Output only. Whether or not the parent is the root folder.
             &quot;kind&quot;: &quot;drive#parentReference&quot;, # Output only. This is always `drive#parentReference`.
@@ -941,16 +973,17 @@ Returns:
             &quot;etag&quot;: &quot;A String&quot;, # Output only. The ETag of the permission.
             &quot;expirationDate&quot;: &quot;A String&quot;, # The time at which this permission will expire (RFC 3339 date-time). Expiration dates have the following restrictions: - They can only be set on user and group permissions - The date must be in the future - The date cannot be more than a year in the future - The date can only be set on drive.permissions.update or drive.permissions.patch requests
             &quot;id&quot;: &quot;A String&quot;, # The ID of the user this permission refers to, and identical to the `permissionId` in the About and Files resources. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
+            &quot;inheritedPermissionsDisabled&quot;: True or False, # When true, only organizers, owners, and users with permissions added directly on the item can access it.
             &quot;kind&quot;: &quot;drive#permission&quot;, # Output only. This is always `drive#permission`.
             &quot;name&quot;: &quot;A String&quot;, # Output only. The name for this permission.
             &quot;pendingOwner&quot;: True or False, # Whether the account associated with this permission is a pending owner. Only populated for `user` type permissions for files that are not in a shared drive.
-            &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this shared drive item are inherited or directly on this item. This is an output-only field which is present only for shared drive items.
+            &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this item are inherited or directly on this item.
               {
                 &quot;additionalRoles&quot;: [ # Output only. Additional roles for this user. Only `commenter` is currently possible, though more may be supported in the future.
                   &quot;A String&quot;,
                 ],
-                &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated. This is an output-only field.
-                &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is an output-only field.
+                &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated.
+                &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is only populated for items in shared drives.
                 &quot;permissionType&quot;: &quot;A String&quot;, # Output only. The permission type for this user. While new values may be added in future, the following are currently possible: * `file` * `member`
                 &quot;role&quot;: &quot;A String&quot;, # Output only. The primary role for this user. While new values may be added in the future, the following are currently possible: * `organizer` * `fileOrganizer` * `writer` * `reader`
               },
@@ -971,7 +1004,7 @@ Returns:
             ],
             &quot;type&quot;: &quot;A String&quot;, # The account type. Allowed values are: * `user` * `group` * `domain` * `anyone`
             &quot;value&quot;: &quot;A String&quot;, # The email address or domain name for the entity. This is used during inserts and is not populated in responses. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
-            &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. `published` is the only supported value.
+            &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. published and metadata are the only supported values. - published: The permission&#x27;s role is published_reader. - metadata: The item is only visible to the metadata view because the item has limited access and the scope has at least read access to the parent. Note: The metadata view is currently only supported on folders.
             &quot;withLink&quot;: True or False, # Whether the link is required for this permission.
           },
         ],
@@ -995,16 +1028,16 @@ Returns:
         &quot;sharedWithMeDate&quot;: &quot;A String&quot;, # Time at which this file was shared with the user (formatted RFC 3339 timestamp).
         &quot;sharingUser&quot;: { # Information about a Drive user. # Output only. User that shared the item with the current user, if available.
           &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
           &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
           &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-            &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+            &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
           },
         },
-        &quot;shortcutDetails&quot;: { # Shortcut file details. Only populated for shortcut files, which have the mimeType field set to `application/vnd.google-apps.shortcut`.
-          &quot;targetId&quot;: &quot;A String&quot;, # The ID of the file that this shortcut points to.
+        &quot;shortcutDetails&quot;: { # Shortcut file details. Only populated for shortcut files, which have the mimeType field set to `application/vnd.google-apps.shortcut`. Can only be set on `files.insert` requests.
+          &quot;targetId&quot;: &quot;A String&quot;, # The ID of the file that this shortcut points to. Can only be set on `files.insert` requests.
           &quot;targetMimeType&quot;: &quot;A String&quot;, # Output only. The MIME type of the file that this shortcut points to. The value of this field is a snapshot of the target&#x27;s MIME type, captured when the shortcut is created.
           &quot;targetResourceKey&quot;: &quot;A String&quot;, # Output only. The ResourceKey for the target file.
         },
@@ -1016,18 +1049,18 @@ Returns:
           &quot;image&quot;: &quot;A String&quot;, # The URL-safe Base64 encoded bytes of the thumbnail image. It should conform to RFC 4648 section 5.
           &quot;mimeType&quot;: &quot;A String&quot;, # The MIME type of the thumbnail.
         },
-        &quot;thumbnailLink&quot;: &quot;A String&quot;, # Output only. A short-lived link to the file&#x27;s thumbnail, if available. Typically lasts on the order of hours. Only populated when the requesting app can access the file&#x27;s content. If the file isn&#x27;t shared publicly, the URL returned in `Files.thumbnailLink` must be fetched using a credentialed request.
+        &quot;thumbnailLink&quot;: &quot;A String&quot;, # Output only. A short-lived link to the file&#x27;s thumbnail, if available. Typically lasts on the order of hours. Not intended for direct usage on web applications due to [Cross-Origin Resource Sharing (CORS)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS), consider using a proxy server. Only populated when the requesting app can access the file&#x27;s content. If the file isn&#x27;t shared publicly, the URL returned in `Files.thumbnailLink` must be fetched using a credentialed request.
         &quot;thumbnailVersion&quot;: &quot;A String&quot;, # Output only. The thumbnail version for use in thumbnail cache invalidation.
         &quot;title&quot;: &quot;A String&quot;, # The title of this file. Note that for immutable items such as the top level folders of shared drives, My Drive root folder, and Application Data folder the title is constant.
         &quot;trashedDate&quot;: &quot;A String&quot;, # The time that the item was trashed (formatted RFC 3339 timestamp). Only populated for items in shared drives.
         &quot;trashingUser&quot;: { # Information about a Drive user. # Output only. If the file has been explicitly trashed, the user who trashed it. Only populated for items in shared drives.
           &quot;displayName&quot;: &quot;A String&quot;, # Output only. A plain text displayable name for this user.
-          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user.
+          &quot;emailAddress&quot;: &quot;A String&quot;, # Output only. The email address of the user. This may not be present in certain contexts if the user has not made their email address visible to the requester.
           &quot;isAuthenticatedUser&quot;: True or False, # Output only. Whether this user is the same as the authenticated user for whom the request was made.
-          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. This is always `drive#user`.
-          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in the permissions collection.
+          &quot;kind&quot;: &quot;drive#user&quot;, # Output only. Identifies what kind of resource this is. Value: the fixed string `drive#user`.
+          &quot;permissionId&quot;: &quot;A String&quot;, # Output only. The user&#x27;s ID as visible in Permission resources.
           &quot;picture&quot;: { # Output only. The user&#x27;s profile picture.
-            &quot;url&quot;: &quot;A String&quot;, # Output Only. A URL that points to a profile picture of this user.
+            &quot;url&quot;: &quot;A String&quot;, # Output only. A URL that points to a profile picture of this user.
           },
         },
         &quot;userPermission&quot;: { # A permission for a file. A permission grants a user, group, domain, or the world access to a file or a folder hierarchy. Some resource methods (such as `permissions.update`) require a `permissionId`. Use the `permissions.list` method to retrieve the ID for a file, folder, or shared drive. # Output only. The permissions for the authenticated user on this file.
@@ -1041,16 +1074,17 @@ Returns:
           &quot;etag&quot;: &quot;A String&quot;, # Output only. The ETag of the permission.
           &quot;expirationDate&quot;: &quot;A String&quot;, # The time at which this permission will expire (RFC 3339 date-time). Expiration dates have the following restrictions: - They can only be set on user and group permissions - The date must be in the future - The date cannot be more than a year in the future - The date can only be set on drive.permissions.update or drive.permissions.patch requests
           &quot;id&quot;: &quot;A String&quot;, # The ID of the user this permission refers to, and identical to the `permissionId` in the About and Files resources. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
+          &quot;inheritedPermissionsDisabled&quot;: True or False, # When true, only organizers, owners, and users with permissions added directly on the item can access it.
           &quot;kind&quot;: &quot;drive#permission&quot;, # Output only. This is always `drive#permission`.
           &quot;name&quot;: &quot;A String&quot;, # Output only. The name for this permission.
           &quot;pendingOwner&quot;: True or False, # Whether the account associated with this permission is a pending owner. Only populated for `user` type permissions for files that are not in a shared drive.
-          &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this shared drive item are inherited or directly on this item. This is an output-only field which is present only for shared drive items.
+          &quot;permissionDetails&quot;: [ # Output only. Details of whether the permissions on this item are inherited or directly on this item.
             {
               &quot;additionalRoles&quot;: [ # Output only. Additional roles for this user. Only `commenter` is currently possible, though more may be supported in the future.
                 &quot;A String&quot;,
               ],
-              &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated. This is an output-only field.
-              &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is an output-only field.
+              &quot;inherited&quot;: True or False, # Output only. Whether this permission is inherited. This field is always populated.
+              &quot;inheritedFrom&quot;: &quot;A String&quot;, # Output only. The ID of the item from which this permission is inherited. This is only populated for items in shared drives.
               &quot;permissionType&quot;: &quot;A String&quot;, # Output only. The permission type for this user. While new values may be added in future, the following are currently possible: * `file` * `member`
               &quot;role&quot;: &quot;A String&quot;, # Output only. The primary role for this user. While new values may be added in the future, the following are currently possible: * `organizer` * `fileOrganizer` * `writer` * `reader`
             },
@@ -1071,7 +1105,7 @@ Returns:
           ],
           &quot;type&quot;: &quot;A String&quot;, # The account type. Allowed values are: * `user` * `group` * `domain` * `anyone`
           &quot;value&quot;: &quot;A String&quot;, # The email address or domain name for the entity. This is used during inserts and is not populated in responses. When making a `drive.permissions.insert` request, exactly one of the `id` or `value` fields must be specified unless the permission type is `anyone`, in which case both `id` and `value` are ignored.
-          &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. `published` is the only supported value.
+          &quot;view&quot;: &quot;A String&quot;, # Indicates the view for this permission. Only populated for permissions that belong to a view. published and metadata are the only supported values. - published: The permission&#x27;s role is published_reader. - metadata: The item is only visible to the metadata view because the item has limited access and the scope has at least read access to the parent. Note: The metadata view is currently only supported on folders.
           &quot;withLink&quot;: True or False, # Whether the link is required for this permission.
         },
         &quot;version&quot;: &quot;A String&quot;, # Output only. A monotonically increasing version number for the file. This reflects every change made to the file on the server, even those not visible to the requesting user.
@@ -1149,17 +1183,17 @@ Returns:
 </div>
 
 <div class="method">
-    <code class="details" id="list_next">list_next()</code>
+    <code class="details" id="list_next">list_next(previous_request, previous_response)</code>
   <pre>Retrieves the next page of results.
 
-        Args:
-          previous_request: The request for the previous page. (required)
-          previous_response: The response from the request for the previous page. (required)
+Args:
+  previous_request: The request for the previous page. (required)
+  previous_response: The response from the request for the previous page. (required)
 
-        Returns:
-          A request object that you can call &#x27;execute()&#x27; on to request the next
-          page. Returns None if there are no more items in the collection.
-        </pre>
+Returns:
+  A request object that you can call &#x27;execute()&#x27; on to request the next
+  page. Returns None if there are no more items in the collection.
+</pre>
 </div>
 
 <div class="method">
@@ -1182,7 +1216,7 @@ Args:
   &quot;resourceId&quot;: &quot;A String&quot;, # An opaque ID that identifies the resource being watched on this channel. Stable across different API versions.
   &quot;resourceUri&quot;: &quot;A String&quot;, # A version-specific identifier for the watched resource.
   &quot;token&quot;: &quot;A String&quot;, # An arbitrary string delivered to the target address with each notification delivered over this channel. Optional.
-  &quot;type&quot;: &quot;A String&quot;, # The type of delivery mechanism used for this channel.
+  &quot;type&quot;: &quot;A String&quot;, # The type of delivery mechanism used for this channel. Valid values are &quot;web_hook&quot; or &quot;webhook&quot;.
 }
 
   driveId: string, The shared drive from which changes will be returned. If specified the change IDs will be reflective of the shared drive; use the combined drive ID and change ID as an identifier.
@@ -1220,7 +1254,7 @@ Returns:
   &quot;resourceId&quot;: &quot;A String&quot;, # An opaque ID that identifies the resource being watched on this channel. Stable across different API versions.
   &quot;resourceUri&quot;: &quot;A String&quot;, # A version-specific identifier for the watched resource.
   &quot;token&quot;: &quot;A String&quot;, # An arbitrary string delivered to the target address with each notification delivered over this channel. Optional.
-  &quot;type&quot;: &quot;A String&quot;, # The type of delivery mechanism used for this channel.
+  &quot;type&quot;: &quot;A String&quot;, # The type of delivery mechanism used for this channel. Valid values are &quot;web_hook&quot; or &quot;webhook&quot;.
 }</pre>
 </div>
 

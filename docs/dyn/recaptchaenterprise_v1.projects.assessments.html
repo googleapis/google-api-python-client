@@ -95,8 +95,12 @@ Args:
 
 { # The request message to annotate an Assessment.
   &quot;accountId&quot;: &quot;A String&quot;, # Optional. A stable account identifier to apply to the assessment. This is an alternative to setting `account_id` in `CreateAssessment`, for example when a stable account identifier is not yet known in the initial request.
-  &quot;annotation&quot;: &quot;A String&quot;, # Optional. The annotation that will be assigned to the Event. This field can be left empty to provide reasons that apply to an event without concluding whether the event is legitimate or fraudulent.
+  &quot;annotation&quot;: &quot;A String&quot;, # Optional. The annotation that is assigned to the Event. This field can be left empty to provide reasons that apply to an event without concluding whether the event is legitimate or fraudulent.
   &quot;hashedAccountId&quot;: &quot;A String&quot;, # Optional. A stable hashed account identifier to apply to the assessment. This is an alternative to setting `hashed_account_id` in `CreateAssessment`, for example when a stable account identifier is not yet known in the initial request.
+  &quot;phoneAuthenticationEvent&quot;: { # Details on a phone authentication event # Optional. If using an external multi-factor authentication provider, provide phone authentication details for fraud detection purposes.
+    &quot;eventTime&quot;: &quot;A String&quot;, # Optional. The time at which the multi-factor authentication event (challenge or verification) occurred.
+    &quot;phoneNumber&quot;: &quot;A String&quot;, # Required. Phone number in E.164 format for which a multi-factor authentication challenge was initiated, succeeded, or failed.
+  },
   &quot;reasons&quot;: [ # Optional. Reasons for the annotation that are assigned to the event.
     &quot;A String&quot;,
   ],
@@ -130,12 +134,25 @@ Returns:
   <pre>Creates an Assessment of the likelihood an event is legitimate.
 
 Args:
-  parent: string, Required. The name of the project in which the assessment will be created, in the format `projects/{project}`. (required)
+  parent: string, Required. The name of the project in which the assessment is created, in the format `projects/{project}`. (required)
   body: object, The request body.
     The object takes the form of:
 
 { # A reCAPTCHA Enterprise assessment resource.
-  &quot;accountDefenderAssessment&quot;: { # Account defender risk assessment. # Output only. Assessment returned by account defender when an account identifier is provided.
+  &quot;accountDefenderAssessment&quot;: { # Account defense risk assessment. # Output only. Assessment returned by Account defense when an account identifier is provided.
+    &quot;accountTakeoverVerdict&quot;: { # Account takeover risk assessment. # Output only. Account takeover risk assessment for this request.
+      &quot;risk&quot;: 3.14, # Output only. Account takeover attempt probability. Values are from 0.0 (lowest risk) to 1.0 (highest risk).
+      &quot;riskReasons&quot;: [ # Output only. Unordered list. Reasons why the request appears risky. Risk reasons can be returned even if the risk is low, as trustworthy requests can still have some risk signals.
+        { # Risk explainability reasons for Account defense.
+          &quot;reason&quot;: &quot;A String&quot;, # Output only. A risk reason associated with this request.
+        },
+      ],
+      &quot;trustReasons&quot;: [ # Output only. Unordered list. Reasons why the request appears trustworthy. Trust reasons can be returned even if the risk is high, as risky requests can still have some trust signals.
+        { # Trust explainability reasons for Account defense.
+          &quot;reason&quot;: &quot;A String&quot;, # Output only. A trust reason associated with this request.
+        },
+      ],
+    },
     &quot;labels&quot;: [ # Output only. Labels for this request.
       &quot;A String&quot;,
     ],
@@ -151,17 +168,23 @@ Args:
     ],
     &quot;languageCode&quot;: &quot;A String&quot;, # Optional. Language code preference for the verification message, set as a IETF BCP 47 language code.
     &quot;latestVerificationResult&quot;: &quot;A String&quot;, # Output only. Result of the latest account verification challenge.
-    &quot;username&quot;: &quot;A String&quot;, # Username of the account that is being verified. Deprecated. Customers should now provide the hashed account ID field in Event.
+    &quot;username&quot;: &quot;A String&quot;, # Username of the account that is being verified. Deprecated. Customers should now provide the `account_id` field in `event.user_info`.
+  },
+  &quot;assessmentEnvironment&quot;: { # The environment creating the assessment. This describes your environment (the system invoking CreateAssessment), NOT the environment of your user. # Optional. The environment creating the assessment. This describes your environment (the system invoking CreateAssessment), NOT the environment of your user.
+    &quot;client&quot;: &quot;A String&quot;, # Optional. Identifies the client module initiating the CreateAssessment request. This can be the link to the client module&#x27;s project. Examples include: - &quot;github.com/GoogleCloudPlatform/recaptcha-enterprise-google-tag-manager&quot; - &quot;wordpress.org/plugins/recaptcha-something&quot;
+    &quot;version&quot;: &quot;A String&quot;, # Optional. The version of the client module. For example, &quot;1.0.0&quot;.
   },
   &quot;event&quot;: { # The event being assessed. # Optional. The event being assessed.
-    &quot;expectedAction&quot;: &quot;A String&quot;, # Optional. The expected action for this type of event. This should be the same action provided at token generation time on client-side platforms already integrated with recaptcha enterprise.
-    &quot;express&quot;: True or False, # Optional. Flag for a reCAPTCHA express request for an assessment without a token. If enabled, `site_key` must reference a SCORE key with WAF feature set to EXPRESS.
-    &quot;firewallPolicyEvaluation&quot;: True or False, # Optional. Flag for enabling firewall policy config assessment. If this flag is enabled, the firewall policy will be evaluated and a suggested firewall action will be returned in the response.
+    &quot;expectedAction&quot;: &quot;A String&quot;, # Optional. The expected action for this type of event. This should be the same action provided at token generation time on client-side platforms already integrated with recaptcha enterprise. Required for Universal keys.
+    &quot;express&quot;: True or False, # Optional. Flag for a reCAPTCHA express request for an assessment without a token. If enabled, `site_key` must reference an Express site key.
+    &quot;firewallPolicyEvaluation&quot;: True or False, # Optional. Flag for enabling firewall policy config assessment. If this flag is enabled, the firewall policy is evaluated and a suggested firewall action is returned in the response.
+    &quot;fraudPrevention&quot;: &quot;A String&quot;, # Optional. The Fraud Prevention setting for this assessment.
     &quot;hashedAccountId&quot;: &quot;A String&quot;, # Optional. Deprecated: use `user_info.account_id` instead. Unique stable hashed user identifier for the request. The identifier must be hashed using hmac-sha256 with stable secret.
     &quot;headers&quot;: [ # Optional. HTTP header information about the request.
       &quot;A String&quot;,
     ],
-    &quot;ja3&quot;: &quot;A String&quot;, # Optional. JA3 fingerprint for SSL clients.
+    &quot;ja3&quot;: &quot;A String&quot;, # Optional. JA3 fingerprint for SSL clients. To learn how to compute this fingerprint, please refer to https://github.com/salesforce/ja3.
+    &quot;ja4&quot;: &quot;A String&quot;, # Optional. JA4 fingerprint for SSL clients. To learn how to compute this fingerprint, please refer to https://github.com/FoxIO-LLC/ja4.
     &quot;requestedUri&quot;: &quot;A String&quot;, # Optional. The URI resource the user requested that triggered an assessment.
     &quot;siteKey&quot;: &quot;A String&quot;, # Optional. The site key that was used to invoke reCAPTCHA Enterprise on your site and generate the token.
     &quot;token&quot;: &quot;A String&quot;, # Optional. The user response token provided by the reCAPTCHA Enterprise client-side integration on your site.
@@ -195,7 +218,7 @@ Args:
       ],
       &quot;merchants&quot;: [ # Optional. Information about the user or users fulfilling the transaction.
         { # Details about a user&#x27;s account involved in the transaction.
-          &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using account defender, this should match the hashed_account_id field. Otherwise, a unique and persistent identifier for this account.
+          &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using Account defense, this should match the `user_info.account_id` field. Otherwise, a unique and persistent identifier for this account.
           &quot;creationMs&quot;: &quot;A String&quot;, # Optional. The epoch milliseconds of the user&#x27;s account creation.
           &quot;email&quot;: &quot;A String&quot;, # Optional. The email address of the user.
           &quot;emailVerified&quot;: True or False, # Optional. Whether the email has been verified to be accessible by the user (OTP or similar).
@@ -217,7 +240,7 @@ Args:
       &quot;shippingValue&quot;: 3.14, # Optional. The value of shipping in the specified currency. 0 for free or no shipping.
       &quot;transactionId&quot;: &quot;A String&quot;, # Unique identifier for the transaction. This custom identifier can be used to reference this transaction in the future, for example, labeling a refund or chargeback event. Two attempts at the same transaction should use the same transaction id.
       &quot;user&quot;: { # Details about a user&#x27;s account involved in the transaction. # Optional. Information about the user paying/initiating the transaction.
-        &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using account defender, this should match the hashed_account_id field. Otherwise, a unique and persistent identifier for this account.
+        &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using Account defense, this should match the `user_info.account_id` field. Otherwise, a unique and persistent identifier for this account.
         &quot;creationMs&quot;: &quot;A String&quot;, # Optional. The epoch milliseconds of the user&#x27;s account creation.
         &quot;email&quot;: &quot;A String&quot;, # Optional. The email address of the user.
         &quot;emailVerified&quot;: True or False, # Optional. Whether the email has been verified to be accessible by the user (OTP or similar).
@@ -239,10 +262,10 @@ Args:
       ],
     },
     &quot;userIpAddress&quot;: &quot;A String&quot;, # Optional. The IP address in the request from the user&#x27;s device related to this event.
-    &quot;wafTokenAssessment&quot;: True or False, # Optional. Flag for running WAF token assessment. If enabled, the token must be specified, and have been created by a WAF-enabled key.
+    &quot;wafTokenAssessment&quot;: True or False, # Optional. Flag for running Web Application Firewall (WAF) token assessment. If enabled, the token must be specified, and have been created by a WAF-enabled key.
   },
   &quot;firewallPolicyAssessment&quot;: { # Policy config assessment. # Output only. Assessment returned when firewall policies belonging to the project are evaluated using the field firewall_policy_evaluation.
-    &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. If the processing of a policy config fails, an error will be populated and the firewall_policy will be left empty.
+    &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. If the processing of a policy config fails, an error is populated and the firewall_policy is left empty.
       &quot;code&quot;: 42, # The status code, which should be an enum value of google.rpc.Code.
       &quot;details&quot;: [ # A list of messages that carry the error details. There is a common set of message types for APIs to use.
         {
@@ -251,20 +274,22 @@ Args:
       ],
       &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
     },
-    &quot;firewallPolicy&quot;: { # A FirewallPolicy represents a single matching pattern and resulting actions to take. # Output only. The policy that matched the request. If more than one policy may match, this is the first match. If no policy matches the incoming request, the policy field will be left empty.
+    &quot;firewallPolicy&quot;: { # A FirewallPolicy represents a single matching pattern and resulting actions to take. # Output only. The policy that matched the request. If more than one policy may match, this is the first match. If no policy matches the incoming request, the policy field is left empty.
       &quot;actions&quot;: [ # Optional. The actions that the caller should take regarding user access. There should be at most one terminal action. A terminal action is any action that forces a response, such as `AllowAction`, `BlockAction` or `SubstituteAction`. Zero or more non-terminal actions such as `SetHeader` might be specified. A single policy can contain up to 16 actions.
         { # An individual action. Each action represents what to do if a policy matches.
           &quot;allow&quot;: { # An allow action continues processing a request unimpeded. # The user request did not match any policy and should be allowed access to the requested resource.
           },
-          &quot;block&quot;: { # A block action serves an HTTP error code a prevents the request from hitting the backend. # This action will deny access to a given page. The user will get an HTTP error code.
+          &quot;block&quot;: { # A block action serves an HTTP error code a prevents the request from hitting the backend. # This action denies access to a given page. The user gets an HTTP error code.
           },
-          &quot;redirect&quot;: { # A redirect action returns a 307 (temporary redirect) response, pointing the user to a ReCaptcha interstitial page to attach a token. # This action will redirect the request to a ReCaptcha interstitial to attach a token.
+          &quot;includeRecaptchaScript&quot;: { # An include reCAPTCHA script action involves injecting reCAPTCHA JavaScript code into the HTML returned by the site backend. This reCAPTCHA script is tasked with collecting user signals on the requested web page, issuing tokens as a cookie within the site domain, and enabling their utilization in subsequent page requests. # This action injects reCAPTCHA JavaScript code into the HTML page returned by the site backend.
           },
-          &quot;setHeader&quot;: { # A set header action sets a header and forwards the request to the backend. This can be used to trigger custom protection implemented on the backend. # This action will set a custom header but allow the request to continue to the customer backend.
+          &quot;redirect&quot;: { # A redirect action returns a 307 (temporary redirect) response, pointing the user to a reCAPTCHA interstitial page to attach a token. # This action redirects the request to a reCAPTCHA interstitial to attach a token.
+          },
+          &quot;setHeader&quot;: { # A set header action sets a header and forwards the request to the backend. This can be used to trigger custom protection implemented on the backend. # This action sets a custom header but allow the request to continue to the customer backend.
             &quot;key&quot;: &quot;A String&quot;, # Optional. The header key to set in the request to the backend server.
             &quot;value&quot;: &quot;A String&quot;, # Optional. The header value to set in the request to the backend server.
           },
-          &quot;substitute&quot;: { # A substitute action transparently serves a different page than the one requested. # This action will transparently serve a different page to an offending user.
+          &quot;substitute&quot;: { # A substitute action transparently serves a different page than the one requested. # This action transparently serves a different page to an offending user.
             &quot;path&quot;: &quot;A String&quot;, # Optional. The address to redirect to. The target is a relative path in the current host. Example: &quot;/blog/404.html&quot;.
           },
         },
@@ -282,6 +307,11 @@ Args:
     &quot;cardTestingVerdict&quot;: { # Information about card testing fraud, where an adversary is testing fraudulently obtained cards or brute forcing their details. # Output only. Assessment of this transaction for risk of being part of a card testing attack.
       &quot;risk&quot;: 3.14, # Output only. Probability of this transaction attempt being part of a card testing attack. Values are from 0.0 (lowest) to 1.0 (highest).
     },
+    &quot;riskReasons&quot;: [ # Output only. Reasons why the transaction is probably fraudulent and received a high transaction risk score.
+      { # Risk reasons applicable to the Fraud Prevention assessment.
+        &quot;reason&quot;: &quot;A String&quot;, # Output only. Risk reasons applicable to the Fraud Prevention assessment.
+      },
+    ],
     &quot;stolenInstrumentVerdict&quot;: { # Information about stolen instrument fraud, where the user is not the legitimate owner of the instrument being used for the purchase. # Output only. Assessment of this transaction for risk of a stolen instrument.
       &quot;risk&quot;: 3.14, # Output only. Probability of this transaction being executed with a stolen instrument. Values are from 0.0 (lowest) to 1.0 (highest).
     },
@@ -299,6 +329,18 @@ Args:
     },
   },
   &quot;name&quot;: &quot;A String&quot;, # Output only. Identifier. The resource name for the Assessment in the format `projects/{project}/assessments/{assessment}`.
+  &quot;phoneFraudAssessment&quot;: { # Assessment for Phone Fraud # Output only. Assessment returned when a site key, a token, `user_info.account_id`, and a phone number in `user_info.user_ids` are provided. SMS defense must be enabled.
+    &quot;smsTollFraudVerdict&quot;: { # Information about SMS toll fraud. # Output only. Assessment of this phone event for risk of SMS toll fraud.
+      &quot;reasons&quot;: [ # Output only. Reasons contributing to the SMS toll fraud verdict.
+        &quot;A String&quot;,
+      ],
+      &quot;risk&quot;: 3.14, # Output only. Probability of an SMS event being fraudulent. Values are from 0.0 (lowest) to 1.0 (highest).
+    },
+  },
+  &quot;policyEvaluation&quot;: { # Information about the policy evaluation. # Output only. Provides information about the policy evaluation for this assessment.
+    &quot;challengeRuleEvaluation&quot;: { # Information about the evaluation of a `ChallengeRule`. # Output only. Populated if one or more Challenge rules were matched. Its presence in the assessment indicates that at least one challenge rule was matched and determined whether a challenge was presented to the user.
+    },
+  },
   &quot;privatePasswordLeakVerification&quot;: { # Private password leak verification info. # Optional. The private password leak verification field contains the parameters that are used to to check for leaks privately without sharing user credentials.
     &quot;encryptedLeakMatchPrefixes&quot;: [ # Output only. List of prefixes of the encrypted potential password leaks that matched the given parameters. They must be compared with the client-side decryption prefix of `reencrypted_user_credentials_hash`
       &quot;A String&quot;,
@@ -308,22 +350,35 @@ Args:
     &quot;reencryptedUserCredentialsHash&quot;: &quot;A String&quot;, # Output only. Corresponds to the re-encryption of the `encrypted_user_credentials_hash` field. It is used to match potential password leaks within `encrypted_leak_match_prefixes`.
   },
   &quot;riskAnalysis&quot;: { # Risk analysis result for an event. # Output only. The risk analysis result for the event being assessed.
-    &quot;extendedVerdictReasons&quot;: [ # Output only. Extended verdict reasons to be used for experimentation only. The set of possible reasons is subject to change.
+    &quot;challenge&quot;: &quot;A String&quot;, # Output only. Challenge information for Universal, `POLICY_BASED_CHALLENGE` and `INVISIBLE` keys.
+    &quot;extendedVerdictReasons&quot;: [ # Output only. Additional reasons contributing to the risk analysis verdict. These reasons are available to Enterprise tier projects only. Contact sales for more information. The set of reasons is subject to change.
       &quot;A String&quot;,
     ],
+    &quot;lastChallengeType&quot;: &quot;A String&quot;, # Output only. Type of the last challenge presented to the user for Universal, `POLICY_BASED_CHALLENGE` and `INVISIBLE` keys. The field is only set when a challenge was presented to the user.
     &quot;reasons&quot;: [ # Output only. Reasons contributing to the risk analysis verdict.
       &quot;A String&quot;,
     ],
     &quot;score&quot;: 3.14, # Output only. Legitimate event score from 0.0 to 1.0. (1.0 means very likely legitimate traffic while 0.0 means very likely non-legitimate traffic).
+    &quot;verifiedBots&quot;: [ # Output only. Bots with identities that have been verified by reCAPTCHA and detected in the event.
+      { # Bot information and metadata.
+        &quot;botType&quot;: &quot;A String&quot;, # Optional. Enumerated field representing the type of bot.
+        &quot;name&quot;: &quot;A String&quot;, # Optional. Enumerated string value that indicates the identity of the bot, formatted in kebab-case. Current example values include the following: * google-agent - AI_AGENT * browser-base - AI_AGENT * chat-gpt - AI_AGENT * aws-bedrock - AI_AGENT * cybaa-bot - AI_AGENT * cloudflare - AI_AGENT * payhawk - AI_AGENT * duck-duck-go - AI_AGENT * mediaboard - CONTENT_SCRAPER * marker-io - AI_AGENT * anchor-browser - AI_AGENT * shopify - AI_AGENT * stackscope - CONTENT_SCRAPER * manus - AI_AGENT * kernel-sh - AI_AGENT * zvelo - SEARCH_INDEXER * meta-muse - AI_AGENT * duck-duck-bot - SEARCH_INDEXER * my-porta - SEARCH_INDEXER * ison-search - SEARCH_INDEXER * rokt - SEARCH_INDEXER Ensure that your applications can handle identifier values not explicitly listed here. Deprecated values might take some time to stop showing up in responses. New values can be pushed so this list should be taken as non exhaustive.
+      },
+    ],
   },
   &quot;tokenProperties&quot;: { # Properties of the provided event token. # Output only. Properties of the provided event token.
     &quot;action&quot;: &quot;A String&quot;, # Output only. Action name provided at token generation.
     &quot;androidPackageName&quot;: &quot;A String&quot;, # Output only. The name of the Android package with which the token was generated (Android keys only).
+    &quot;clientProperties&quot;: { # Information collected by the reCAPTCHA Enterprise client-side integration when the token is generated. # Output only. Information collected by the reCAPTCHA Enterprise client-side integration when the token is generated.
+      &quot;userAgent&quot;: &quot;A String&quot;, # Output only. The `User-Agent` header string observed by reCAPTCHA during token generation. This string is truncated to a maximum length of 1000 characters.
+      &quot;userIpAddress&quot;: &quot;A String&quot;, # Output only. The user&#x27;s IP address at token generation. This can be either an IPv4 address (e.g., `192.0.2.1`) or an IPv6 address in canonical format per RFC 5952 section 4 (e.g., `2001:db8::1`). IPv4-mapped IPv6 addresses are canonicalized to standard IPv4.
+    },
+    &quot;clientSignalsFailed&quot;: True or False, # Output only. Indicates a failure collecting reCAPTCHA signals at token generation. This might be a transient condition, or persistent for a user&#x27;s environment.
     &quot;createTime&quot;: &quot;A String&quot;, # Output only. The timestamp corresponding to the generation of the token.
     &quot;hostname&quot;: &quot;A String&quot;, # Output only. The hostname of the page on which the token was generated (Web keys only).
     &quot;invalidReason&quot;: &quot;A String&quot;, # Output only. Reason associated with the response when valid = false.
     &quot;iosBundleId&quot;: &quot;A String&quot;, # Output only. The ID of the iOS bundle with which the token was generated (iOS keys only).
-    &quot;valid&quot;: True or False, # Output only. Whether the provided user response token is valid. When valid = false, the reason could be specified in invalid_reason or it could also be due to a user failing to solve a challenge or a sitekey mismatch (i.e the sitekey used to generate the token was different than the one specified in the assessment).
+    &quot;valid&quot;: True or False, # Output only. Indicates whether the provided user response token is valid. If `false`, the token is invalid, either because the user failed the challenge or for a reason provided in the `invalid_reason` field.
   },
 }
 
@@ -336,7 +391,20 @@ Returns:
   An object of the form:
 
     { # A reCAPTCHA Enterprise assessment resource.
-  &quot;accountDefenderAssessment&quot;: { # Account defender risk assessment. # Output only. Assessment returned by account defender when an account identifier is provided.
+  &quot;accountDefenderAssessment&quot;: { # Account defense risk assessment. # Output only. Assessment returned by Account defense when an account identifier is provided.
+    &quot;accountTakeoverVerdict&quot;: { # Account takeover risk assessment. # Output only. Account takeover risk assessment for this request.
+      &quot;risk&quot;: 3.14, # Output only. Account takeover attempt probability. Values are from 0.0 (lowest risk) to 1.0 (highest risk).
+      &quot;riskReasons&quot;: [ # Output only. Unordered list. Reasons why the request appears risky. Risk reasons can be returned even if the risk is low, as trustworthy requests can still have some risk signals.
+        { # Risk explainability reasons for Account defense.
+          &quot;reason&quot;: &quot;A String&quot;, # Output only. A risk reason associated with this request.
+        },
+      ],
+      &quot;trustReasons&quot;: [ # Output only. Unordered list. Reasons why the request appears trustworthy. Trust reasons can be returned even if the risk is high, as risky requests can still have some trust signals.
+        { # Trust explainability reasons for Account defense.
+          &quot;reason&quot;: &quot;A String&quot;, # Output only. A trust reason associated with this request.
+        },
+      ],
+    },
     &quot;labels&quot;: [ # Output only. Labels for this request.
       &quot;A String&quot;,
     ],
@@ -352,17 +420,23 @@ Returns:
     ],
     &quot;languageCode&quot;: &quot;A String&quot;, # Optional. Language code preference for the verification message, set as a IETF BCP 47 language code.
     &quot;latestVerificationResult&quot;: &quot;A String&quot;, # Output only. Result of the latest account verification challenge.
-    &quot;username&quot;: &quot;A String&quot;, # Username of the account that is being verified. Deprecated. Customers should now provide the hashed account ID field in Event.
+    &quot;username&quot;: &quot;A String&quot;, # Username of the account that is being verified. Deprecated. Customers should now provide the `account_id` field in `event.user_info`.
+  },
+  &quot;assessmentEnvironment&quot;: { # The environment creating the assessment. This describes your environment (the system invoking CreateAssessment), NOT the environment of your user. # Optional. The environment creating the assessment. This describes your environment (the system invoking CreateAssessment), NOT the environment of your user.
+    &quot;client&quot;: &quot;A String&quot;, # Optional. Identifies the client module initiating the CreateAssessment request. This can be the link to the client module&#x27;s project. Examples include: - &quot;github.com/GoogleCloudPlatform/recaptcha-enterprise-google-tag-manager&quot; - &quot;wordpress.org/plugins/recaptcha-something&quot;
+    &quot;version&quot;: &quot;A String&quot;, # Optional. The version of the client module. For example, &quot;1.0.0&quot;.
   },
   &quot;event&quot;: { # The event being assessed. # Optional. The event being assessed.
-    &quot;expectedAction&quot;: &quot;A String&quot;, # Optional. The expected action for this type of event. This should be the same action provided at token generation time on client-side platforms already integrated with recaptcha enterprise.
-    &quot;express&quot;: True or False, # Optional. Flag for a reCAPTCHA express request for an assessment without a token. If enabled, `site_key` must reference a SCORE key with WAF feature set to EXPRESS.
-    &quot;firewallPolicyEvaluation&quot;: True or False, # Optional. Flag for enabling firewall policy config assessment. If this flag is enabled, the firewall policy will be evaluated and a suggested firewall action will be returned in the response.
+    &quot;expectedAction&quot;: &quot;A String&quot;, # Optional. The expected action for this type of event. This should be the same action provided at token generation time on client-side platforms already integrated with recaptcha enterprise. Required for Universal keys.
+    &quot;express&quot;: True or False, # Optional. Flag for a reCAPTCHA express request for an assessment without a token. If enabled, `site_key` must reference an Express site key.
+    &quot;firewallPolicyEvaluation&quot;: True or False, # Optional. Flag for enabling firewall policy config assessment. If this flag is enabled, the firewall policy is evaluated and a suggested firewall action is returned in the response.
+    &quot;fraudPrevention&quot;: &quot;A String&quot;, # Optional. The Fraud Prevention setting for this assessment.
     &quot;hashedAccountId&quot;: &quot;A String&quot;, # Optional. Deprecated: use `user_info.account_id` instead. Unique stable hashed user identifier for the request. The identifier must be hashed using hmac-sha256 with stable secret.
     &quot;headers&quot;: [ # Optional. HTTP header information about the request.
       &quot;A String&quot;,
     ],
-    &quot;ja3&quot;: &quot;A String&quot;, # Optional. JA3 fingerprint for SSL clients.
+    &quot;ja3&quot;: &quot;A String&quot;, # Optional. JA3 fingerprint for SSL clients. To learn how to compute this fingerprint, please refer to https://github.com/salesforce/ja3.
+    &quot;ja4&quot;: &quot;A String&quot;, # Optional. JA4 fingerprint for SSL clients. To learn how to compute this fingerprint, please refer to https://github.com/FoxIO-LLC/ja4.
     &quot;requestedUri&quot;: &quot;A String&quot;, # Optional. The URI resource the user requested that triggered an assessment.
     &quot;siteKey&quot;: &quot;A String&quot;, # Optional. The site key that was used to invoke reCAPTCHA Enterprise on your site and generate the token.
     &quot;token&quot;: &quot;A String&quot;, # Optional. The user response token provided by the reCAPTCHA Enterprise client-side integration on your site.
@@ -396,7 +470,7 @@ Returns:
       ],
       &quot;merchants&quot;: [ # Optional. Information about the user or users fulfilling the transaction.
         { # Details about a user&#x27;s account involved in the transaction.
-          &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using account defender, this should match the hashed_account_id field. Otherwise, a unique and persistent identifier for this account.
+          &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using Account defense, this should match the `user_info.account_id` field. Otherwise, a unique and persistent identifier for this account.
           &quot;creationMs&quot;: &quot;A String&quot;, # Optional. The epoch milliseconds of the user&#x27;s account creation.
           &quot;email&quot;: &quot;A String&quot;, # Optional. The email address of the user.
           &quot;emailVerified&quot;: True or False, # Optional. Whether the email has been verified to be accessible by the user (OTP or similar).
@@ -418,7 +492,7 @@ Returns:
       &quot;shippingValue&quot;: 3.14, # Optional. The value of shipping in the specified currency. 0 for free or no shipping.
       &quot;transactionId&quot;: &quot;A String&quot;, # Unique identifier for the transaction. This custom identifier can be used to reference this transaction in the future, for example, labeling a refund or chargeback event. Two attempts at the same transaction should use the same transaction id.
       &quot;user&quot;: { # Details about a user&#x27;s account involved in the transaction. # Optional. Information about the user paying/initiating the transaction.
-        &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using account defender, this should match the hashed_account_id field. Otherwise, a unique and persistent identifier for this account.
+        &quot;accountId&quot;: &quot;A String&quot;, # Optional. Unique account identifier for this user. If using Account defense, this should match the `user_info.account_id` field. Otherwise, a unique and persistent identifier for this account.
         &quot;creationMs&quot;: &quot;A String&quot;, # Optional. The epoch milliseconds of the user&#x27;s account creation.
         &quot;email&quot;: &quot;A String&quot;, # Optional. The email address of the user.
         &quot;emailVerified&quot;: True or False, # Optional. Whether the email has been verified to be accessible by the user (OTP or similar).
@@ -440,10 +514,10 @@ Returns:
       ],
     },
     &quot;userIpAddress&quot;: &quot;A String&quot;, # Optional. The IP address in the request from the user&#x27;s device related to this event.
-    &quot;wafTokenAssessment&quot;: True or False, # Optional. Flag for running WAF token assessment. If enabled, the token must be specified, and have been created by a WAF-enabled key.
+    &quot;wafTokenAssessment&quot;: True or False, # Optional. Flag for running Web Application Firewall (WAF) token assessment. If enabled, the token must be specified, and have been created by a WAF-enabled key.
   },
   &quot;firewallPolicyAssessment&quot;: { # Policy config assessment. # Output only. Assessment returned when firewall policies belonging to the project are evaluated using the field firewall_policy_evaluation.
-    &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. If the processing of a policy config fails, an error will be populated and the firewall_policy will be left empty.
+    &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. If the processing of a policy config fails, an error is populated and the firewall_policy is left empty.
       &quot;code&quot;: 42, # The status code, which should be an enum value of google.rpc.Code.
       &quot;details&quot;: [ # A list of messages that carry the error details. There is a common set of message types for APIs to use.
         {
@@ -452,20 +526,22 @@ Returns:
       ],
       &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
     },
-    &quot;firewallPolicy&quot;: { # A FirewallPolicy represents a single matching pattern and resulting actions to take. # Output only. The policy that matched the request. If more than one policy may match, this is the first match. If no policy matches the incoming request, the policy field will be left empty.
+    &quot;firewallPolicy&quot;: { # A FirewallPolicy represents a single matching pattern and resulting actions to take. # Output only. The policy that matched the request. If more than one policy may match, this is the first match. If no policy matches the incoming request, the policy field is left empty.
       &quot;actions&quot;: [ # Optional. The actions that the caller should take regarding user access. There should be at most one terminal action. A terminal action is any action that forces a response, such as `AllowAction`, `BlockAction` or `SubstituteAction`. Zero or more non-terminal actions such as `SetHeader` might be specified. A single policy can contain up to 16 actions.
         { # An individual action. Each action represents what to do if a policy matches.
           &quot;allow&quot;: { # An allow action continues processing a request unimpeded. # The user request did not match any policy and should be allowed access to the requested resource.
           },
-          &quot;block&quot;: { # A block action serves an HTTP error code a prevents the request from hitting the backend. # This action will deny access to a given page. The user will get an HTTP error code.
+          &quot;block&quot;: { # A block action serves an HTTP error code a prevents the request from hitting the backend. # This action denies access to a given page. The user gets an HTTP error code.
           },
-          &quot;redirect&quot;: { # A redirect action returns a 307 (temporary redirect) response, pointing the user to a ReCaptcha interstitial page to attach a token. # This action will redirect the request to a ReCaptcha interstitial to attach a token.
+          &quot;includeRecaptchaScript&quot;: { # An include reCAPTCHA script action involves injecting reCAPTCHA JavaScript code into the HTML returned by the site backend. This reCAPTCHA script is tasked with collecting user signals on the requested web page, issuing tokens as a cookie within the site domain, and enabling their utilization in subsequent page requests. # This action injects reCAPTCHA JavaScript code into the HTML page returned by the site backend.
           },
-          &quot;setHeader&quot;: { # A set header action sets a header and forwards the request to the backend. This can be used to trigger custom protection implemented on the backend. # This action will set a custom header but allow the request to continue to the customer backend.
+          &quot;redirect&quot;: { # A redirect action returns a 307 (temporary redirect) response, pointing the user to a reCAPTCHA interstitial page to attach a token. # This action redirects the request to a reCAPTCHA interstitial to attach a token.
+          },
+          &quot;setHeader&quot;: { # A set header action sets a header and forwards the request to the backend. This can be used to trigger custom protection implemented on the backend. # This action sets a custom header but allow the request to continue to the customer backend.
             &quot;key&quot;: &quot;A String&quot;, # Optional. The header key to set in the request to the backend server.
             &quot;value&quot;: &quot;A String&quot;, # Optional. The header value to set in the request to the backend server.
           },
-          &quot;substitute&quot;: { # A substitute action transparently serves a different page than the one requested. # This action will transparently serve a different page to an offending user.
+          &quot;substitute&quot;: { # A substitute action transparently serves a different page than the one requested. # This action transparently serves a different page to an offending user.
             &quot;path&quot;: &quot;A String&quot;, # Optional. The address to redirect to. The target is a relative path in the current host. Example: &quot;/blog/404.html&quot;.
           },
         },
@@ -483,6 +559,11 @@ Returns:
     &quot;cardTestingVerdict&quot;: { # Information about card testing fraud, where an adversary is testing fraudulently obtained cards or brute forcing their details. # Output only. Assessment of this transaction for risk of being part of a card testing attack.
       &quot;risk&quot;: 3.14, # Output only. Probability of this transaction attempt being part of a card testing attack. Values are from 0.0 (lowest) to 1.0 (highest).
     },
+    &quot;riskReasons&quot;: [ # Output only. Reasons why the transaction is probably fraudulent and received a high transaction risk score.
+      { # Risk reasons applicable to the Fraud Prevention assessment.
+        &quot;reason&quot;: &quot;A String&quot;, # Output only. Risk reasons applicable to the Fraud Prevention assessment.
+      },
+    ],
     &quot;stolenInstrumentVerdict&quot;: { # Information about stolen instrument fraud, where the user is not the legitimate owner of the instrument being used for the purchase. # Output only. Assessment of this transaction for risk of a stolen instrument.
       &quot;risk&quot;: 3.14, # Output only. Probability of this transaction being executed with a stolen instrument. Values are from 0.0 (lowest) to 1.0 (highest).
     },
@@ -500,6 +581,18 @@ Returns:
     },
   },
   &quot;name&quot;: &quot;A String&quot;, # Output only. Identifier. The resource name for the Assessment in the format `projects/{project}/assessments/{assessment}`.
+  &quot;phoneFraudAssessment&quot;: { # Assessment for Phone Fraud # Output only. Assessment returned when a site key, a token, `user_info.account_id`, and a phone number in `user_info.user_ids` are provided. SMS defense must be enabled.
+    &quot;smsTollFraudVerdict&quot;: { # Information about SMS toll fraud. # Output only. Assessment of this phone event for risk of SMS toll fraud.
+      &quot;reasons&quot;: [ # Output only. Reasons contributing to the SMS toll fraud verdict.
+        &quot;A String&quot;,
+      ],
+      &quot;risk&quot;: 3.14, # Output only. Probability of an SMS event being fraudulent. Values are from 0.0 (lowest) to 1.0 (highest).
+    },
+  },
+  &quot;policyEvaluation&quot;: { # Information about the policy evaluation. # Output only. Provides information about the policy evaluation for this assessment.
+    &quot;challengeRuleEvaluation&quot;: { # Information about the evaluation of a `ChallengeRule`. # Output only. Populated if one or more Challenge rules were matched. Its presence in the assessment indicates that at least one challenge rule was matched and determined whether a challenge was presented to the user.
+    },
+  },
   &quot;privatePasswordLeakVerification&quot;: { # Private password leak verification info. # Optional. The private password leak verification field contains the parameters that are used to to check for leaks privately without sharing user credentials.
     &quot;encryptedLeakMatchPrefixes&quot;: [ # Output only. List of prefixes of the encrypted potential password leaks that matched the given parameters. They must be compared with the client-side decryption prefix of `reencrypted_user_credentials_hash`
       &quot;A String&quot;,
@@ -509,22 +602,35 @@ Returns:
     &quot;reencryptedUserCredentialsHash&quot;: &quot;A String&quot;, # Output only. Corresponds to the re-encryption of the `encrypted_user_credentials_hash` field. It is used to match potential password leaks within `encrypted_leak_match_prefixes`.
   },
   &quot;riskAnalysis&quot;: { # Risk analysis result for an event. # Output only. The risk analysis result for the event being assessed.
-    &quot;extendedVerdictReasons&quot;: [ # Output only. Extended verdict reasons to be used for experimentation only. The set of possible reasons is subject to change.
+    &quot;challenge&quot;: &quot;A String&quot;, # Output only. Challenge information for Universal, `POLICY_BASED_CHALLENGE` and `INVISIBLE` keys.
+    &quot;extendedVerdictReasons&quot;: [ # Output only. Additional reasons contributing to the risk analysis verdict. These reasons are available to Enterprise tier projects only. Contact sales for more information. The set of reasons is subject to change.
       &quot;A String&quot;,
     ],
+    &quot;lastChallengeType&quot;: &quot;A String&quot;, # Output only. Type of the last challenge presented to the user for Universal, `POLICY_BASED_CHALLENGE` and `INVISIBLE` keys. The field is only set when a challenge was presented to the user.
     &quot;reasons&quot;: [ # Output only. Reasons contributing to the risk analysis verdict.
       &quot;A String&quot;,
     ],
     &quot;score&quot;: 3.14, # Output only. Legitimate event score from 0.0 to 1.0. (1.0 means very likely legitimate traffic while 0.0 means very likely non-legitimate traffic).
+    &quot;verifiedBots&quot;: [ # Output only. Bots with identities that have been verified by reCAPTCHA and detected in the event.
+      { # Bot information and metadata.
+        &quot;botType&quot;: &quot;A String&quot;, # Optional. Enumerated field representing the type of bot.
+        &quot;name&quot;: &quot;A String&quot;, # Optional. Enumerated string value that indicates the identity of the bot, formatted in kebab-case. Current example values include the following: * google-agent - AI_AGENT * browser-base - AI_AGENT * chat-gpt - AI_AGENT * aws-bedrock - AI_AGENT * cybaa-bot - AI_AGENT * cloudflare - AI_AGENT * payhawk - AI_AGENT * duck-duck-go - AI_AGENT * mediaboard - CONTENT_SCRAPER * marker-io - AI_AGENT * anchor-browser - AI_AGENT * shopify - AI_AGENT * stackscope - CONTENT_SCRAPER * manus - AI_AGENT * kernel-sh - AI_AGENT * zvelo - SEARCH_INDEXER * meta-muse - AI_AGENT * duck-duck-bot - SEARCH_INDEXER * my-porta - SEARCH_INDEXER * ison-search - SEARCH_INDEXER * rokt - SEARCH_INDEXER Ensure that your applications can handle identifier values not explicitly listed here. Deprecated values might take some time to stop showing up in responses. New values can be pushed so this list should be taken as non exhaustive.
+      },
+    ],
   },
   &quot;tokenProperties&quot;: { # Properties of the provided event token. # Output only. Properties of the provided event token.
     &quot;action&quot;: &quot;A String&quot;, # Output only. Action name provided at token generation.
     &quot;androidPackageName&quot;: &quot;A String&quot;, # Output only. The name of the Android package with which the token was generated (Android keys only).
+    &quot;clientProperties&quot;: { # Information collected by the reCAPTCHA Enterprise client-side integration when the token is generated. # Output only. Information collected by the reCAPTCHA Enterprise client-side integration when the token is generated.
+      &quot;userAgent&quot;: &quot;A String&quot;, # Output only. The `User-Agent` header string observed by reCAPTCHA during token generation. This string is truncated to a maximum length of 1000 characters.
+      &quot;userIpAddress&quot;: &quot;A String&quot;, # Output only. The user&#x27;s IP address at token generation. This can be either an IPv4 address (e.g., `192.0.2.1`) or an IPv6 address in canonical format per RFC 5952 section 4 (e.g., `2001:db8::1`). IPv4-mapped IPv6 addresses are canonicalized to standard IPv4.
+    },
+    &quot;clientSignalsFailed&quot;: True or False, # Output only. Indicates a failure collecting reCAPTCHA signals at token generation. This might be a transient condition, or persistent for a user&#x27;s environment.
     &quot;createTime&quot;: &quot;A String&quot;, # Output only. The timestamp corresponding to the generation of the token.
     &quot;hostname&quot;: &quot;A String&quot;, # Output only. The hostname of the page on which the token was generated (Web keys only).
     &quot;invalidReason&quot;: &quot;A String&quot;, # Output only. Reason associated with the response when valid = false.
     &quot;iosBundleId&quot;: &quot;A String&quot;, # Output only. The ID of the iOS bundle with which the token was generated (iOS keys only).
-    &quot;valid&quot;: True or False, # Output only. Whether the provided user response token is valid. When valid = false, the reason could be specified in invalid_reason or it could also be due to a user failing to solve a challenge or a sitekey mismatch (i.e the sitekey used to generate the token was different than the one specified in the assessment).
+    &quot;valid&quot;: True or False, # Output only. Indicates whether the provided user response token is valid. If `false`, the token is invalid, either because the user failed the challenge or for a reason provided in the `invalid_reason` field.
   },
 }</pre>
 </div>

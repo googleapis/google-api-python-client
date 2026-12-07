@@ -72,7 +72,7 @@ h1, h2, h3 {
 
 </style>
 
-<h1><a href="aiplatform_v1beta1.html">Vertex AI API</a> . <a href="aiplatform_v1beta1.projects.html">projects</a> . <a href="aiplatform_v1beta1.projects.locations.html">locations</a> . <a href="aiplatform_v1beta1.projects.locations.pipelineJobs.html">pipelineJobs</a></h1>
+<h1><a href="aiplatform_v1beta1.html">Agent Platform API</a> . <a href="aiplatform_v1beta1.projects.html">projects</a> . <a href="aiplatform_v1beta1.projects.locations.html">locations</a> . <a href="aiplatform_v1beta1.projects.locations.pipelineJobs.html">pipelineJobs</a></h1>
 <h2>Instance Methods</h2>
 <p class="toc_element">
   <code><a href="aiplatform_v1beta1.projects.locations.pipelineJobs.operations.html">operations()</a></code>
@@ -104,7 +104,7 @@ h1, h2, h3 {
   <code><a href="#list">list(parent, filter=None, orderBy=None, pageSize=None, pageToken=None, readMask=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Lists PipelineJobs in a Location.</p>
 <p class="toc_element">
-  <code><a href="#list_next">list_next()</a></code></p>
+  <code><a href="#list_next">list_next(previous_request, previous_response)</a></code></p>
 <p class="firstline">Retrieves the next page of results.</p>
 <h3>Method Details</h3>
 <div class="method">
@@ -236,8 +236,8 @@ Args:
 { # An instance of a machine learning PipelineJob.
   &quot;createTime&quot;: &quot;A String&quot;, # Output only. Pipeline creation time.
   &quot;displayName&quot;: &quot;A String&quot;, # The display name of the Pipeline. The name can be up to 128 characters long and can consist of any UTF-8 characters.
-  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key spec that can be applied to a top-level resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
-    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. The Cloud KMS resource identifier of the customer managed encryption key used to protect a resource. Has the form: `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`. The key needs to be in the same region as where the compute resource is created.
+  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key specification that can be applied to a Vertex AI resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
+    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. Resource name of the Cloud KMS key used to protect the resource. The Cloud KMS key must be in the same region as the resource. It must have the format `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
   },
   &quot;endTime&quot;: &quot;A String&quot;, # Output only. Pipeline end time.
   &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. The error that occurred during pipeline execution. Only populated when the pipeline&#x27;s state is FAILED or CANCELLED.
@@ -404,6 +404,7 @@ Args:
         &quot;state&quot;: &quot;A String&quot;, # Output only. State of the task.
         &quot;taskId&quot;: &quot;A String&quot;, # Output only. The system generated ID of the task.
         &quot;taskName&quot;: &quot;A String&quot;, # Output only. The user specified name of the task that is defined in pipeline_spec.
+        &quot;taskUniqueName&quot;: &quot;A String&quot;, # Output only. The unique name of a task. This field is used by rerun pipeline job. Console UI and Vertex AI SDK will support triggering pipeline job reruns. The name is constructed by concatenating all the parent tasks name with the task name. For example, if a task named &quot;child_task&quot; has a parent task named &quot;parent_task_1&quot; and parent task 1 has a parent task named &quot;parent_task_2&quot;, the task unique name will be &quot;parent_task_2.parent_task_1.child_task&quot;.
       },
     ],
   },
@@ -412,13 +413,78 @@ Args:
   },
   &quot;name&quot;: &quot;A String&quot;, # Output only. The resource name of the PipelineJob.
   &quot;network&quot;: &quot;A String&quot;, # The full name of the Compute Engine [network](/compute/docs/networks-and-firewalls#networks) to which the Pipeline Job&#x27;s workload should be peered. For example, `projects/12345/global/networks/myVPC`. [Format](/compute/docs/reference/rest/v1/networks/insert) is of the form `projects/{project}/global/networks/{network}`. Where {project} is a project number, as in `12345`, and {network} is a network name. Private services access must already be configured for the network. Pipeline job will apply the network configuration to the Google Cloud resources being launched, if applied, such as Vertex AI Training or Dataflow job. If left unspecified, the workload is not peered with any network.
-  &quot;pipelineSpec&quot;: { # The spec of the pipeline.
+  &quot;originalPipelineJobId&quot;: &quot;A String&quot;, # Optional. The original pipeline job id if this pipeline job is a rerun of a previous pipeline job.
+  &quot;pipelineSpec&quot;: { # A compiled definition of a pipeline, represented as a `JSON` object. Defines the structure of the pipeline, including its components, tasks, and parameters. This specification is generated by compiling a pipeline function defined in `Python` using the `Kubeflow Pipelines SDK`.
     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+  },
+  &quot;pipelineTaskRerunConfigs&quot;: [ # Optional. The rerun configs for each task in the pipeline job. By default, the rerun will: 1. Use the same input artifacts as the original run. 2. Use the same input parameters as the original run. 3. Skip all the tasks that are already succeeded in the original run. 4. Rerun all the tasks that are not succeeded in the original run. By providing this field, users can override the default behavior and specify the rerun config for each task.
+    { # User provided rerun config to submit a rerun pipelinejob. This includes 1. Which task to rerun 2. User override input parameters and artifacts.
+      &quot;inputs&quot;: { # Runtime inputs data of the task. # Optional. The runtime input of the task overridden by the user.
+        &quot;artifacts&quot;: { # Optional. Input artifacts.
+          &quot;a_key&quot;: { # A list of artifact metadata.
+            &quot;artifacts&quot;: [ # Optional. A list of artifact metadata.
+              { # The definition of a runtime artifact.
+                &quot;customProperties&quot;: { # The custom properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;metadata&quot;: { # Properties of the Artifact.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;name&quot;: &quot;A String&quot;, # The name of an artifact.
+                &quot;properties&quot;: { # The properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;type&quot;: { # The definition of a artifact type in MLMD. # The type of the artifact.
+                  &quot;instanceSchema&quot;: &quot;A String&quot;, # Contains a raw YAML string, describing the format of the properties of the type.
+                  &quot;schemaTitle&quot;: &quot;A String&quot;, # The name of the type. The format of the title must be: `.`. Examples: - `aiplatform.Model` - `acme.CustomModel` When this field is set, the type must be pre-registered in the MLMD store.
+                  &quot;schemaUri&quot;: &quot;A String&quot;, # Points to a YAML file stored on Cloud Storage describing the format. Deprecated. Use PipelineArtifactTypeSchema.schema_title or PipelineArtifactTypeSchema.instance_schema instead.
+                  &quot;schemaVersion&quot;: &quot;A String&quot;, # The schema version of the artifact. If the value is not set, it defaults to the latest version in the system.
+                },
+                &quot;uri&quot;: &quot;A String&quot;, # The URI of the artifact.
+              },
+            ],
+          },
+        },
+        &quot;parameterValues&quot;: { # Optional. Input parameters.
+          &quot;a_key&quot;: &quot;&quot;,
+        },
+      },
+      &quot;skipDownstreamTasks&quot;: True or False, # Optional. Whether to skip downstream tasks. Default value is False.
+      &quot;skipTask&quot;: True or False, # Optional. Whether to skip this task. Default value is False.
+      &quot;taskId&quot;: &quot;A String&quot;, # Optional. The system generated ID of the task. Retrieved from original run.
+      &quot;taskName&quot;: &quot;A String&quot;, # Optional. The name of the task.
+    },
+  ],
+  &quot;preflightValidations&quot;: True or False, # Optional. Whether to do component level validations before job creation.
+  &quot;pscInterfaceConfig&quot;: { # Configuration for PSC-I. # Optional. Configuration for PSC-I for PipelineJob.
+    &quot;dnsPeeringConfigs&quot;: [ # Optional. DNS peering configurations. When specified, Vertex AI will attempt to configure DNS peering zones in the tenant project VPC to resolve the specified domains using the target network&#x27;s Cloud DNS. The user must grant the dns.peer role to the Vertex AI Service Agent on the target project.
+      { # DNS peering configuration. These configurations are used to create DNS peering zones in the Vertex tenant project VPC, enabling resolution of records within the specified domain hosted in the target network&#x27;s Cloud DNS.
+        &quot;domain&quot;: &quot;A String&quot;, # Required. The DNS name suffix of the zone being peered to, e.g., &quot;my-internal-domain.corp.&quot;. Must end with a dot.
+        &quot;targetNetwork&quot;: &quot;A String&quot;, # Required. The VPC network name in the target_project where the DNS zone specified by &#x27;domain&#x27; is visible.
+        &quot;targetProject&quot;: &quot;A String&quot;, # Required. The project ID hosting the Cloud DNS managed zone that contains the &#x27;domain&#x27;. The Vertex AI Service Agent requires the dns.peer role on this project.
+      },
+    ],
+    &quot;networkAttachment&quot;: &quot;A String&quot;, # Optional. The name of the Compute Engine [network attachment](https://cloud.google.com/vpc/docs/about-network-attachments) to attach to the resource within the region and user project. To specify this field, you must have already [created a network attachment] (https://cloud.google.com/vpc/docs/create-manage-network-attachments#create-network-attachments). This field is only used for resources using PSC-I.
   },
   &quot;reservedIpRanges&quot;: [ # A list of names for the reserved ip ranges under the VPC network that can be used for this Pipeline Job&#x27;s workload. If set, we will deploy the Pipeline Job&#x27;s workload within the provided ip ranges. Otherwise, the job will be deployed to any ip ranges under the provided VPC network. Example: [&#x27;vertex-ai-ip-range&#x27;].
     &quot;A String&quot;,
   ],
   &quot;runtimeConfig&quot;: { # The runtime config of a PipelineJob. # Runtime config of the pipeline.
+    &quot;defaultRuntime&quot;: { # The default runtime for the PipelineJob. # Optional. The default runtime for the PipelineJob. If not set, Standard Vertex Custom Job(https://cloud.google.com/vertex-ai/docs/training/overview) is used as the runtime. If set, all pipeline tasks will run on the default runtime unless a task is a GCPC custom job component (https://cloud.google.com/vertex-ai/docs/pipelines/customjob-component) based task. If the task is based on a GCPC custom job component, it runs solely according to the component&#x27;s configuration.
+      &quot;persistentResourceRuntimeDetail&quot;: { # Persistent resource based runtime detail. For more information about persistent resource, refer to https://cloud.google.com/vertex-ai/docs/training/persistent-resource-overview # Persistent resource based runtime detail.
+        &quot;persistentResourceName&quot;: &quot;A String&quot;, # Persistent resource name. Format: `projects/{project}/locations/{location}/persistentResources/{persistent_resource}`
+        &quot;taskResourceUnavailableTimeoutBehavior&quot;: &quot;A String&quot;, # Specifies the behavior to take if the timeout is reached.
+        &quot;taskResourceUnavailableWaitTimeMs&quot;: &quot;A String&quot;, # The max time a pipeline task waits for the required CPU, memory, or accelerator resource to become available from the specified persistent resource. Default wait time is 0.
+      },
+    },
     &quot;failurePolicy&quot;: &quot;A String&quot;, # Represents the failure policy of a pipeline. Currently, the default of a pipeline is that the pipeline will continue to run until no more tasks can be executed, also known as PIPELINE_FAILURE_POLICY_FAIL_SLOW. However, if a pipeline is set to PIPELINE_FAILURE_POLICY_FAIL_FAST, it will stop scheduling any new tasks when a task has failed. Any scheduled tasks will continue to completion.
     &quot;gcsOutputDirectory&quot;: &quot;A String&quot;, # Required. A path in a Cloud Storage bucket, which will be treated as the root output directory of the pipeline. It is used by the system to generate the paths of output artifacts. The artifact paths are generated with a sub-path pattern `{job_id}/{task_id}/{output_key}` under the specified output directory. The service account specified in this pipeline must have the `storage.objects.get` and `storage.objects.create` permissions for this bucket.
     &quot;inputArtifacts&quot;: { # The runtime artifacts of the PipelineJob. The key will be the input artifact name and the value would be one of the InputArtifact.
@@ -437,6 +503,8 @@ Args:
       },
     },
   },
+  &quot;satisfiesPzi&quot;: True or False, # Output only. Reserved for future use.
+  &quot;satisfiesPzs&quot;: True or False, # Output only. Reserved for future use.
   &quot;scheduleName&quot;: &quot;A String&quot;, # Output only. The schedule resource name. Only returned if the Pipeline is created by Schedule API.
   &quot;serviceAccount&quot;: &quot;A String&quot;, # The service account that the pipeline workload runs as. If not specified, the Compute Engine default service account in the project will be used. See https://cloud.google.com/compute/docs/access/service-accounts#default_service_account Users starting the pipeline must have the `iam.serviceAccounts.actAs` permission on this service account.
   &quot;startTime&quot;: &quot;A String&quot;, # Output only. Pipeline start time.
@@ -460,8 +528,8 @@ Returns:
     { # An instance of a machine learning PipelineJob.
   &quot;createTime&quot;: &quot;A String&quot;, # Output only. Pipeline creation time.
   &quot;displayName&quot;: &quot;A String&quot;, # The display name of the Pipeline. The name can be up to 128 characters long and can consist of any UTF-8 characters.
-  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key spec that can be applied to a top-level resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
-    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. The Cloud KMS resource identifier of the customer managed encryption key used to protect a resource. Has the form: `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`. The key needs to be in the same region as where the compute resource is created.
+  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key specification that can be applied to a Vertex AI resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
+    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. Resource name of the Cloud KMS key used to protect the resource. The Cloud KMS key must be in the same region as the resource. It must have the format `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
   },
   &quot;endTime&quot;: &quot;A String&quot;, # Output only. Pipeline end time.
   &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. The error that occurred during pipeline execution. Only populated when the pipeline&#x27;s state is FAILED or CANCELLED.
@@ -628,6 +696,7 @@ Returns:
         &quot;state&quot;: &quot;A String&quot;, # Output only. State of the task.
         &quot;taskId&quot;: &quot;A String&quot;, # Output only. The system generated ID of the task.
         &quot;taskName&quot;: &quot;A String&quot;, # Output only. The user specified name of the task that is defined in pipeline_spec.
+        &quot;taskUniqueName&quot;: &quot;A String&quot;, # Output only. The unique name of a task. This field is used by rerun pipeline job. Console UI and Vertex AI SDK will support triggering pipeline job reruns. The name is constructed by concatenating all the parent tasks name with the task name. For example, if a task named &quot;child_task&quot; has a parent task named &quot;parent_task_1&quot; and parent task 1 has a parent task named &quot;parent_task_2&quot;, the task unique name will be &quot;parent_task_2.parent_task_1.child_task&quot;.
       },
     ],
   },
@@ -636,13 +705,78 @@ Returns:
   },
   &quot;name&quot;: &quot;A String&quot;, # Output only. The resource name of the PipelineJob.
   &quot;network&quot;: &quot;A String&quot;, # The full name of the Compute Engine [network](/compute/docs/networks-and-firewalls#networks) to which the Pipeline Job&#x27;s workload should be peered. For example, `projects/12345/global/networks/myVPC`. [Format](/compute/docs/reference/rest/v1/networks/insert) is of the form `projects/{project}/global/networks/{network}`. Where {project} is a project number, as in `12345`, and {network} is a network name. Private services access must already be configured for the network. Pipeline job will apply the network configuration to the Google Cloud resources being launched, if applied, such as Vertex AI Training or Dataflow job. If left unspecified, the workload is not peered with any network.
-  &quot;pipelineSpec&quot;: { # The spec of the pipeline.
+  &quot;originalPipelineJobId&quot;: &quot;A String&quot;, # Optional. The original pipeline job id if this pipeline job is a rerun of a previous pipeline job.
+  &quot;pipelineSpec&quot;: { # A compiled definition of a pipeline, represented as a `JSON` object. Defines the structure of the pipeline, including its components, tasks, and parameters. This specification is generated by compiling a pipeline function defined in `Python` using the `Kubeflow Pipelines SDK`.
     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+  },
+  &quot;pipelineTaskRerunConfigs&quot;: [ # Optional. The rerun configs for each task in the pipeline job. By default, the rerun will: 1. Use the same input artifacts as the original run. 2. Use the same input parameters as the original run. 3. Skip all the tasks that are already succeeded in the original run. 4. Rerun all the tasks that are not succeeded in the original run. By providing this field, users can override the default behavior and specify the rerun config for each task.
+    { # User provided rerun config to submit a rerun pipelinejob. This includes 1. Which task to rerun 2. User override input parameters and artifacts.
+      &quot;inputs&quot;: { # Runtime inputs data of the task. # Optional. The runtime input of the task overridden by the user.
+        &quot;artifacts&quot;: { # Optional. Input artifacts.
+          &quot;a_key&quot;: { # A list of artifact metadata.
+            &quot;artifacts&quot;: [ # Optional. A list of artifact metadata.
+              { # The definition of a runtime artifact.
+                &quot;customProperties&quot;: { # The custom properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;metadata&quot;: { # Properties of the Artifact.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;name&quot;: &quot;A String&quot;, # The name of an artifact.
+                &quot;properties&quot;: { # The properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;type&quot;: { # The definition of a artifact type in MLMD. # The type of the artifact.
+                  &quot;instanceSchema&quot;: &quot;A String&quot;, # Contains a raw YAML string, describing the format of the properties of the type.
+                  &quot;schemaTitle&quot;: &quot;A String&quot;, # The name of the type. The format of the title must be: `.`. Examples: - `aiplatform.Model` - `acme.CustomModel` When this field is set, the type must be pre-registered in the MLMD store.
+                  &quot;schemaUri&quot;: &quot;A String&quot;, # Points to a YAML file stored on Cloud Storage describing the format. Deprecated. Use PipelineArtifactTypeSchema.schema_title or PipelineArtifactTypeSchema.instance_schema instead.
+                  &quot;schemaVersion&quot;: &quot;A String&quot;, # The schema version of the artifact. If the value is not set, it defaults to the latest version in the system.
+                },
+                &quot;uri&quot;: &quot;A String&quot;, # The URI of the artifact.
+              },
+            ],
+          },
+        },
+        &quot;parameterValues&quot;: { # Optional. Input parameters.
+          &quot;a_key&quot;: &quot;&quot;,
+        },
+      },
+      &quot;skipDownstreamTasks&quot;: True or False, # Optional. Whether to skip downstream tasks. Default value is False.
+      &quot;skipTask&quot;: True or False, # Optional. Whether to skip this task. Default value is False.
+      &quot;taskId&quot;: &quot;A String&quot;, # Optional. The system generated ID of the task. Retrieved from original run.
+      &quot;taskName&quot;: &quot;A String&quot;, # Optional. The name of the task.
+    },
+  ],
+  &quot;preflightValidations&quot;: True or False, # Optional. Whether to do component level validations before job creation.
+  &quot;pscInterfaceConfig&quot;: { # Configuration for PSC-I. # Optional. Configuration for PSC-I for PipelineJob.
+    &quot;dnsPeeringConfigs&quot;: [ # Optional. DNS peering configurations. When specified, Vertex AI will attempt to configure DNS peering zones in the tenant project VPC to resolve the specified domains using the target network&#x27;s Cloud DNS. The user must grant the dns.peer role to the Vertex AI Service Agent on the target project.
+      { # DNS peering configuration. These configurations are used to create DNS peering zones in the Vertex tenant project VPC, enabling resolution of records within the specified domain hosted in the target network&#x27;s Cloud DNS.
+        &quot;domain&quot;: &quot;A String&quot;, # Required. The DNS name suffix of the zone being peered to, e.g., &quot;my-internal-domain.corp.&quot;. Must end with a dot.
+        &quot;targetNetwork&quot;: &quot;A String&quot;, # Required. The VPC network name in the target_project where the DNS zone specified by &#x27;domain&#x27; is visible.
+        &quot;targetProject&quot;: &quot;A String&quot;, # Required. The project ID hosting the Cloud DNS managed zone that contains the &#x27;domain&#x27;. The Vertex AI Service Agent requires the dns.peer role on this project.
+      },
+    ],
+    &quot;networkAttachment&quot;: &quot;A String&quot;, # Optional. The name of the Compute Engine [network attachment](https://cloud.google.com/vpc/docs/about-network-attachments) to attach to the resource within the region and user project. To specify this field, you must have already [created a network attachment] (https://cloud.google.com/vpc/docs/create-manage-network-attachments#create-network-attachments). This field is only used for resources using PSC-I.
   },
   &quot;reservedIpRanges&quot;: [ # A list of names for the reserved ip ranges under the VPC network that can be used for this Pipeline Job&#x27;s workload. If set, we will deploy the Pipeline Job&#x27;s workload within the provided ip ranges. Otherwise, the job will be deployed to any ip ranges under the provided VPC network. Example: [&#x27;vertex-ai-ip-range&#x27;].
     &quot;A String&quot;,
   ],
   &quot;runtimeConfig&quot;: { # The runtime config of a PipelineJob. # Runtime config of the pipeline.
+    &quot;defaultRuntime&quot;: { # The default runtime for the PipelineJob. # Optional. The default runtime for the PipelineJob. If not set, Standard Vertex Custom Job(https://cloud.google.com/vertex-ai/docs/training/overview) is used as the runtime. If set, all pipeline tasks will run on the default runtime unless a task is a GCPC custom job component (https://cloud.google.com/vertex-ai/docs/pipelines/customjob-component) based task. If the task is based on a GCPC custom job component, it runs solely according to the component&#x27;s configuration.
+      &quot;persistentResourceRuntimeDetail&quot;: { # Persistent resource based runtime detail. For more information about persistent resource, refer to https://cloud.google.com/vertex-ai/docs/training/persistent-resource-overview # Persistent resource based runtime detail.
+        &quot;persistentResourceName&quot;: &quot;A String&quot;, # Persistent resource name. Format: `projects/{project}/locations/{location}/persistentResources/{persistent_resource}`
+        &quot;taskResourceUnavailableTimeoutBehavior&quot;: &quot;A String&quot;, # Specifies the behavior to take if the timeout is reached.
+        &quot;taskResourceUnavailableWaitTimeMs&quot;: &quot;A String&quot;, # The max time a pipeline task waits for the required CPU, memory, or accelerator resource to become available from the specified persistent resource. Default wait time is 0.
+      },
+    },
     &quot;failurePolicy&quot;: &quot;A String&quot;, # Represents the failure policy of a pipeline. Currently, the default of a pipeline is that the pipeline will continue to run until no more tasks can be executed, also known as PIPELINE_FAILURE_POLICY_FAIL_SLOW. However, if a pipeline is set to PIPELINE_FAILURE_POLICY_FAIL_FAST, it will stop scheduling any new tasks when a task has failed. Any scheduled tasks will continue to completion.
     &quot;gcsOutputDirectory&quot;: &quot;A String&quot;, # Required. A path in a Cloud Storage bucket, which will be treated as the root output directory of the pipeline. It is used by the system to generate the paths of output artifacts. The artifact paths are generated with a sub-path pattern `{job_id}/{task_id}/{output_key}` under the specified output directory. The service account specified in this pipeline must have the `storage.objects.get` and `storage.objects.create` permissions for this bucket.
     &quot;inputArtifacts&quot;: { # The runtime artifacts of the PipelineJob. The key will be the input artifact name and the value would be one of the InputArtifact.
@@ -661,6 +795,8 @@ Returns:
       },
     },
   },
+  &quot;satisfiesPzi&quot;: True or False, # Output only. Reserved for future use.
+  &quot;satisfiesPzs&quot;: True or False, # Output only. Reserved for future use.
   &quot;scheduleName&quot;: &quot;A String&quot;, # Output only. The schedule resource name. Only returned if the Pipeline is created by Schedule API.
   &quot;serviceAccount&quot;: &quot;A String&quot;, # The service account that the pipeline workload runs as. If not specified, the Compute Engine default service account in the project will be used. See https://cloud.google.com/compute/docs/access/service-accounts#default_service_account Users starting the pipeline must have the `iam.serviceAccounts.actAs` permission on this service account.
   &quot;startTime&quot;: &quot;A String&quot;, # Output only. Pipeline start time.
@@ -725,8 +861,8 @@ Returns:
     { # An instance of a machine learning PipelineJob.
   &quot;createTime&quot;: &quot;A String&quot;, # Output only. Pipeline creation time.
   &quot;displayName&quot;: &quot;A String&quot;, # The display name of the Pipeline. The name can be up to 128 characters long and can consist of any UTF-8 characters.
-  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key spec that can be applied to a top-level resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
-    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. The Cloud KMS resource identifier of the customer managed encryption key used to protect a resource. Has the form: `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`. The key needs to be in the same region as where the compute resource is created.
+  &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key specification that can be applied to a Vertex AI resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
+    &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. Resource name of the Cloud KMS key used to protect the resource. The Cloud KMS key must be in the same region as the resource. It must have the format `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
   },
   &quot;endTime&quot;: &quot;A String&quot;, # Output only. Pipeline end time.
   &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. The error that occurred during pipeline execution. Only populated when the pipeline&#x27;s state is FAILED or CANCELLED.
@@ -893,6 +1029,7 @@ Returns:
         &quot;state&quot;: &quot;A String&quot;, # Output only. State of the task.
         &quot;taskId&quot;: &quot;A String&quot;, # Output only. The system generated ID of the task.
         &quot;taskName&quot;: &quot;A String&quot;, # Output only. The user specified name of the task that is defined in pipeline_spec.
+        &quot;taskUniqueName&quot;: &quot;A String&quot;, # Output only. The unique name of a task. This field is used by rerun pipeline job. Console UI and Vertex AI SDK will support triggering pipeline job reruns. The name is constructed by concatenating all the parent tasks name with the task name. For example, if a task named &quot;child_task&quot; has a parent task named &quot;parent_task_1&quot; and parent task 1 has a parent task named &quot;parent_task_2&quot;, the task unique name will be &quot;parent_task_2.parent_task_1.child_task&quot;.
       },
     ],
   },
@@ -901,13 +1038,78 @@ Returns:
   },
   &quot;name&quot;: &quot;A String&quot;, # Output only. The resource name of the PipelineJob.
   &quot;network&quot;: &quot;A String&quot;, # The full name of the Compute Engine [network](/compute/docs/networks-and-firewalls#networks) to which the Pipeline Job&#x27;s workload should be peered. For example, `projects/12345/global/networks/myVPC`. [Format](/compute/docs/reference/rest/v1/networks/insert) is of the form `projects/{project}/global/networks/{network}`. Where {project} is a project number, as in `12345`, and {network} is a network name. Private services access must already be configured for the network. Pipeline job will apply the network configuration to the Google Cloud resources being launched, if applied, such as Vertex AI Training or Dataflow job. If left unspecified, the workload is not peered with any network.
-  &quot;pipelineSpec&quot;: { # The spec of the pipeline.
+  &quot;originalPipelineJobId&quot;: &quot;A String&quot;, # Optional. The original pipeline job id if this pipeline job is a rerun of a previous pipeline job.
+  &quot;pipelineSpec&quot;: { # A compiled definition of a pipeline, represented as a `JSON` object. Defines the structure of the pipeline, including its components, tasks, and parameters. This specification is generated by compiling a pipeline function defined in `Python` using the `Kubeflow Pipelines SDK`.
     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+  },
+  &quot;pipelineTaskRerunConfigs&quot;: [ # Optional. The rerun configs for each task in the pipeline job. By default, the rerun will: 1. Use the same input artifacts as the original run. 2. Use the same input parameters as the original run. 3. Skip all the tasks that are already succeeded in the original run. 4. Rerun all the tasks that are not succeeded in the original run. By providing this field, users can override the default behavior and specify the rerun config for each task.
+    { # User provided rerun config to submit a rerun pipelinejob. This includes 1. Which task to rerun 2. User override input parameters and artifacts.
+      &quot;inputs&quot;: { # Runtime inputs data of the task. # Optional. The runtime input of the task overridden by the user.
+        &quot;artifacts&quot;: { # Optional. Input artifacts.
+          &quot;a_key&quot;: { # A list of artifact metadata.
+            &quot;artifacts&quot;: [ # Optional. A list of artifact metadata.
+              { # The definition of a runtime artifact.
+                &quot;customProperties&quot;: { # The custom properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;metadata&quot;: { # Properties of the Artifact.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;name&quot;: &quot;A String&quot;, # The name of an artifact.
+                &quot;properties&quot;: { # The properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                  &quot;a_key&quot;: { # Value is the value of the field.
+                    &quot;doubleValue&quot;: 3.14, # A double value.
+                    &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                    &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                  },
+                },
+                &quot;type&quot;: { # The definition of a artifact type in MLMD. # The type of the artifact.
+                  &quot;instanceSchema&quot;: &quot;A String&quot;, # Contains a raw YAML string, describing the format of the properties of the type.
+                  &quot;schemaTitle&quot;: &quot;A String&quot;, # The name of the type. The format of the title must be: `.`. Examples: - `aiplatform.Model` - `acme.CustomModel` When this field is set, the type must be pre-registered in the MLMD store.
+                  &quot;schemaUri&quot;: &quot;A String&quot;, # Points to a YAML file stored on Cloud Storage describing the format. Deprecated. Use PipelineArtifactTypeSchema.schema_title or PipelineArtifactTypeSchema.instance_schema instead.
+                  &quot;schemaVersion&quot;: &quot;A String&quot;, # The schema version of the artifact. If the value is not set, it defaults to the latest version in the system.
+                },
+                &quot;uri&quot;: &quot;A String&quot;, # The URI of the artifact.
+              },
+            ],
+          },
+        },
+        &quot;parameterValues&quot;: { # Optional. Input parameters.
+          &quot;a_key&quot;: &quot;&quot;,
+        },
+      },
+      &quot;skipDownstreamTasks&quot;: True or False, # Optional. Whether to skip downstream tasks. Default value is False.
+      &quot;skipTask&quot;: True or False, # Optional. Whether to skip this task. Default value is False.
+      &quot;taskId&quot;: &quot;A String&quot;, # Optional. The system generated ID of the task. Retrieved from original run.
+      &quot;taskName&quot;: &quot;A String&quot;, # Optional. The name of the task.
+    },
+  ],
+  &quot;preflightValidations&quot;: True or False, # Optional. Whether to do component level validations before job creation.
+  &quot;pscInterfaceConfig&quot;: { # Configuration for PSC-I. # Optional. Configuration for PSC-I for PipelineJob.
+    &quot;dnsPeeringConfigs&quot;: [ # Optional. DNS peering configurations. When specified, Vertex AI will attempt to configure DNS peering zones in the tenant project VPC to resolve the specified domains using the target network&#x27;s Cloud DNS. The user must grant the dns.peer role to the Vertex AI Service Agent on the target project.
+      { # DNS peering configuration. These configurations are used to create DNS peering zones in the Vertex tenant project VPC, enabling resolution of records within the specified domain hosted in the target network&#x27;s Cloud DNS.
+        &quot;domain&quot;: &quot;A String&quot;, # Required. The DNS name suffix of the zone being peered to, e.g., &quot;my-internal-domain.corp.&quot;. Must end with a dot.
+        &quot;targetNetwork&quot;: &quot;A String&quot;, # Required. The VPC network name in the target_project where the DNS zone specified by &#x27;domain&#x27; is visible.
+        &quot;targetProject&quot;: &quot;A String&quot;, # Required. The project ID hosting the Cloud DNS managed zone that contains the &#x27;domain&#x27;. The Vertex AI Service Agent requires the dns.peer role on this project.
+      },
+    ],
+    &quot;networkAttachment&quot;: &quot;A String&quot;, # Optional. The name of the Compute Engine [network attachment](https://cloud.google.com/vpc/docs/about-network-attachments) to attach to the resource within the region and user project. To specify this field, you must have already [created a network attachment] (https://cloud.google.com/vpc/docs/create-manage-network-attachments#create-network-attachments). This field is only used for resources using PSC-I.
   },
   &quot;reservedIpRanges&quot;: [ # A list of names for the reserved ip ranges under the VPC network that can be used for this Pipeline Job&#x27;s workload. If set, we will deploy the Pipeline Job&#x27;s workload within the provided ip ranges. Otherwise, the job will be deployed to any ip ranges under the provided VPC network. Example: [&#x27;vertex-ai-ip-range&#x27;].
     &quot;A String&quot;,
   ],
   &quot;runtimeConfig&quot;: { # The runtime config of a PipelineJob. # Runtime config of the pipeline.
+    &quot;defaultRuntime&quot;: { # The default runtime for the PipelineJob. # Optional. The default runtime for the PipelineJob. If not set, Standard Vertex Custom Job(https://cloud.google.com/vertex-ai/docs/training/overview) is used as the runtime. If set, all pipeline tasks will run on the default runtime unless a task is a GCPC custom job component (https://cloud.google.com/vertex-ai/docs/pipelines/customjob-component) based task. If the task is based on a GCPC custom job component, it runs solely according to the component&#x27;s configuration.
+      &quot;persistentResourceRuntimeDetail&quot;: { # Persistent resource based runtime detail. For more information about persistent resource, refer to https://cloud.google.com/vertex-ai/docs/training/persistent-resource-overview # Persistent resource based runtime detail.
+        &quot;persistentResourceName&quot;: &quot;A String&quot;, # Persistent resource name. Format: `projects/{project}/locations/{location}/persistentResources/{persistent_resource}`
+        &quot;taskResourceUnavailableTimeoutBehavior&quot;: &quot;A String&quot;, # Specifies the behavior to take if the timeout is reached.
+        &quot;taskResourceUnavailableWaitTimeMs&quot;: &quot;A String&quot;, # The max time a pipeline task waits for the required CPU, memory, or accelerator resource to become available from the specified persistent resource. Default wait time is 0.
+      },
+    },
     &quot;failurePolicy&quot;: &quot;A String&quot;, # Represents the failure policy of a pipeline. Currently, the default of a pipeline is that the pipeline will continue to run until no more tasks can be executed, also known as PIPELINE_FAILURE_POLICY_FAIL_SLOW. However, if a pipeline is set to PIPELINE_FAILURE_POLICY_FAIL_FAST, it will stop scheduling any new tasks when a task has failed. Any scheduled tasks will continue to completion.
     &quot;gcsOutputDirectory&quot;: &quot;A String&quot;, # Required. A path in a Cloud Storage bucket, which will be treated as the root output directory of the pipeline. It is used by the system to generate the paths of output artifacts. The artifact paths are generated with a sub-path pattern `{job_id}/{task_id}/{output_key}` under the specified output directory. The service account specified in this pipeline must have the `storage.objects.get` and `storage.objects.create` permissions for this bucket.
     &quot;inputArtifacts&quot;: { # The runtime artifacts of the PipelineJob. The key will be the input artifact name and the value would be one of the InputArtifact.
@@ -926,6 +1128,8 @@ Returns:
       },
     },
   },
+  &quot;satisfiesPzi&quot;: True or False, # Output only. Reserved for future use.
+  &quot;satisfiesPzs&quot;: True or False, # Output only. Reserved for future use.
   &quot;scheduleName&quot;: &quot;A String&quot;, # Output only. The schedule resource name. Only returned if the Pipeline is created by Schedule API.
   &quot;serviceAccount&quot;: &quot;A String&quot;, # The service account that the pipeline workload runs as. If not specified, the Compute Engine default service account in the project will be used. See https://cloud.google.com/compute/docs/access/service-accounts#default_service_account Users starting the pipeline must have the `iam.serviceAccounts.actAs` permission on this service account.
   &quot;startTime&quot;: &quot;A String&quot;, # Output only. Pipeline start time.
@@ -963,8 +1167,8 @@ Returns:
     { # An instance of a machine learning PipelineJob.
       &quot;createTime&quot;: &quot;A String&quot;, # Output only. Pipeline creation time.
       &quot;displayName&quot;: &quot;A String&quot;, # The display name of the Pipeline. The name can be up to 128 characters long and can consist of any UTF-8 characters.
-      &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key spec that can be applied to a top-level resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
-        &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. The Cloud KMS resource identifier of the customer managed encryption key used to protect a resource. Has the form: `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`. The key needs to be in the same region as where the compute resource is created.
+      &quot;encryptionSpec&quot;: { # Represents a customer-managed encryption key specification that can be applied to a Vertex AI resource. # Customer-managed encryption key spec for a pipelineJob. If set, this PipelineJob and all of its sub-resources will be secured by this key.
+        &quot;kmsKeyName&quot;: &quot;A String&quot;, # Required. Resource name of the Cloud KMS key used to protect the resource. The Cloud KMS key must be in the same region as the resource. It must have the format `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
       },
       &quot;endTime&quot;: &quot;A String&quot;, # Output only. Pipeline end time.
       &quot;error&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # Output only. The error that occurred during pipeline execution. Only populated when the pipeline&#x27;s state is FAILED or CANCELLED.
@@ -1131,6 +1335,7 @@ Returns:
             &quot;state&quot;: &quot;A String&quot;, # Output only. State of the task.
             &quot;taskId&quot;: &quot;A String&quot;, # Output only. The system generated ID of the task.
             &quot;taskName&quot;: &quot;A String&quot;, # Output only. The user specified name of the task that is defined in pipeline_spec.
+            &quot;taskUniqueName&quot;: &quot;A String&quot;, # Output only. The unique name of a task. This field is used by rerun pipeline job. Console UI and Vertex AI SDK will support triggering pipeline job reruns. The name is constructed by concatenating all the parent tasks name with the task name. For example, if a task named &quot;child_task&quot; has a parent task named &quot;parent_task_1&quot; and parent task 1 has a parent task named &quot;parent_task_2&quot;, the task unique name will be &quot;parent_task_2.parent_task_1.child_task&quot;.
           },
         ],
       },
@@ -1139,13 +1344,78 @@ Returns:
       },
       &quot;name&quot;: &quot;A String&quot;, # Output only. The resource name of the PipelineJob.
       &quot;network&quot;: &quot;A String&quot;, # The full name of the Compute Engine [network](/compute/docs/networks-and-firewalls#networks) to which the Pipeline Job&#x27;s workload should be peered. For example, `projects/12345/global/networks/myVPC`. [Format](/compute/docs/reference/rest/v1/networks/insert) is of the form `projects/{project}/global/networks/{network}`. Where {project} is a project number, as in `12345`, and {network} is a network name. Private services access must already be configured for the network. Pipeline job will apply the network configuration to the Google Cloud resources being launched, if applied, such as Vertex AI Training or Dataflow job. If left unspecified, the workload is not peered with any network.
-      &quot;pipelineSpec&quot;: { # The spec of the pipeline.
+      &quot;originalPipelineJobId&quot;: &quot;A String&quot;, # Optional. The original pipeline job id if this pipeline job is a rerun of a previous pipeline job.
+      &quot;pipelineSpec&quot;: { # A compiled definition of a pipeline, represented as a `JSON` object. Defines the structure of the pipeline, including its components, tasks, and parameters. This specification is generated by compiling a pipeline function defined in `Python` using the `Kubeflow Pipelines SDK`.
         &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+      },
+      &quot;pipelineTaskRerunConfigs&quot;: [ # Optional. The rerun configs for each task in the pipeline job. By default, the rerun will: 1. Use the same input artifacts as the original run. 2. Use the same input parameters as the original run. 3. Skip all the tasks that are already succeeded in the original run. 4. Rerun all the tasks that are not succeeded in the original run. By providing this field, users can override the default behavior and specify the rerun config for each task.
+        { # User provided rerun config to submit a rerun pipelinejob. This includes 1. Which task to rerun 2. User override input parameters and artifacts.
+          &quot;inputs&quot;: { # Runtime inputs data of the task. # Optional. The runtime input of the task overridden by the user.
+            &quot;artifacts&quot;: { # Optional. Input artifacts.
+              &quot;a_key&quot;: { # A list of artifact metadata.
+                &quot;artifacts&quot;: [ # Optional. A list of artifact metadata.
+                  { # The definition of a runtime artifact.
+                    &quot;customProperties&quot;: { # The custom properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                      &quot;a_key&quot;: { # Value is the value of the field.
+                        &quot;doubleValue&quot;: 3.14, # A double value.
+                        &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                        &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                      },
+                    },
+                    &quot;metadata&quot;: { # Properties of the Artifact.
+                      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                    },
+                    &quot;name&quot;: &quot;A String&quot;, # The name of an artifact.
+                    &quot;properties&quot;: { # The properties of the artifact. Deprecated. Use RuntimeArtifact.metadata instead.
+                      &quot;a_key&quot;: { # Value is the value of the field.
+                        &quot;doubleValue&quot;: 3.14, # A double value.
+                        &quot;intValue&quot;: &quot;A String&quot;, # An integer value.
+                        &quot;stringValue&quot;: &quot;A String&quot;, # A string value.
+                      },
+                    },
+                    &quot;type&quot;: { # The definition of a artifact type in MLMD. # The type of the artifact.
+                      &quot;instanceSchema&quot;: &quot;A String&quot;, # Contains a raw YAML string, describing the format of the properties of the type.
+                      &quot;schemaTitle&quot;: &quot;A String&quot;, # The name of the type. The format of the title must be: `.`. Examples: - `aiplatform.Model` - `acme.CustomModel` When this field is set, the type must be pre-registered in the MLMD store.
+                      &quot;schemaUri&quot;: &quot;A String&quot;, # Points to a YAML file stored on Cloud Storage describing the format. Deprecated. Use PipelineArtifactTypeSchema.schema_title or PipelineArtifactTypeSchema.instance_schema instead.
+                      &quot;schemaVersion&quot;: &quot;A String&quot;, # The schema version of the artifact. If the value is not set, it defaults to the latest version in the system.
+                    },
+                    &quot;uri&quot;: &quot;A String&quot;, # The URI of the artifact.
+                  },
+                ],
+              },
+            },
+            &quot;parameterValues&quot;: { # Optional. Input parameters.
+              &quot;a_key&quot;: &quot;&quot;,
+            },
+          },
+          &quot;skipDownstreamTasks&quot;: True or False, # Optional. Whether to skip downstream tasks. Default value is False.
+          &quot;skipTask&quot;: True or False, # Optional. Whether to skip this task. Default value is False.
+          &quot;taskId&quot;: &quot;A String&quot;, # Optional. The system generated ID of the task. Retrieved from original run.
+          &quot;taskName&quot;: &quot;A String&quot;, # Optional. The name of the task.
+        },
+      ],
+      &quot;preflightValidations&quot;: True or False, # Optional. Whether to do component level validations before job creation.
+      &quot;pscInterfaceConfig&quot;: { # Configuration for PSC-I. # Optional. Configuration for PSC-I for PipelineJob.
+        &quot;dnsPeeringConfigs&quot;: [ # Optional. DNS peering configurations. When specified, Vertex AI will attempt to configure DNS peering zones in the tenant project VPC to resolve the specified domains using the target network&#x27;s Cloud DNS. The user must grant the dns.peer role to the Vertex AI Service Agent on the target project.
+          { # DNS peering configuration. These configurations are used to create DNS peering zones in the Vertex tenant project VPC, enabling resolution of records within the specified domain hosted in the target network&#x27;s Cloud DNS.
+            &quot;domain&quot;: &quot;A String&quot;, # Required. The DNS name suffix of the zone being peered to, e.g., &quot;my-internal-domain.corp.&quot;. Must end with a dot.
+            &quot;targetNetwork&quot;: &quot;A String&quot;, # Required. The VPC network name in the target_project where the DNS zone specified by &#x27;domain&#x27; is visible.
+            &quot;targetProject&quot;: &quot;A String&quot;, # Required. The project ID hosting the Cloud DNS managed zone that contains the &#x27;domain&#x27;. The Vertex AI Service Agent requires the dns.peer role on this project.
+          },
+        ],
+        &quot;networkAttachment&quot;: &quot;A String&quot;, # Optional. The name of the Compute Engine [network attachment](https://cloud.google.com/vpc/docs/about-network-attachments) to attach to the resource within the region and user project. To specify this field, you must have already [created a network attachment] (https://cloud.google.com/vpc/docs/create-manage-network-attachments#create-network-attachments). This field is only used for resources using PSC-I.
       },
       &quot;reservedIpRanges&quot;: [ # A list of names for the reserved ip ranges under the VPC network that can be used for this Pipeline Job&#x27;s workload. If set, we will deploy the Pipeline Job&#x27;s workload within the provided ip ranges. Otherwise, the job will be deployed to any ip ranges under the provided VPC network. Example: [&#x27;vertex-ai-ip-range&#x27;].
         &quot;A String&quot;,
       ],
       &quot;runtimeConfig&quot;: { # The runtime config of a PipelineJob. # Runtime config of the pipeline.
+        &quot;defaultRuntime&quot;: { # The default runtime for the PipelineJob. # Optional. The default runtime for the PipelineJob. If not set, Standard Vertex Custom Job(https://cloud.google.com/vertex-ai/docs/training/overview) is used as the runtime. If set, all pipeline tasks will run on the default runtime unless a task is a GCPC custom job component (https://cloud.google.com/vertex-ai/docs/pipelines/customjob-component) based task. If the task is based on a GCPC custom job component, it runs solely according to the component&#x27;s configuration.
+          &quot;persistentResourceRuntimeDetail&quot;: { # Persistent resource based runtime detail. For more information about persistent resource, refer to https://cloud.google.com/vertex-ai/docs/training/persistent-resource-overview # Persistent resource based runtime detail.
+            &quot;persistentResourceName&quot;: &quot;A String&quot;, # Persistent resource name. Format: `projects/{project}/locations/{location}/persistentResources/{persistent_resource}`
+            &quot;taskResourceUnavailableTimeoutBehavior&quot;: &quot;A String&quot;, # Specifies the behavior to take if the timeout is reached.
+            &quot;taskResourceUnavailableWaitTimeMs&quot;: &quot;A String&quot;, # The max time a pipeline task waits for the required CPU, memory, or accelerator resource to become available from the specified persistent resource. Default wait time is 0.
+          },
+        },
         &quot;failurePolicy&quot;: &quot;A String&quot;, # Represents the failure policy of a pipeline. Currently, the default of a pipeline is that the pipeline will continue to run until no more tasks can be executed, also known as PIPELINE_FAILURE_POLICY_FAIL_SLOW. However, if a pipeline is set to PIPELINE_FAILURE_POLICY_FAIL_FAST, it will stop scheduling any new tasks when a task has failed. Any scheduled tasks will continue to completion.
         &quot;gcsOutputDirectory&quot;: &quot;A String&quot;, # Required. A path in a Cloud Storage bucket, which will be treated as the root output directory of the pipeline. It is used by the system to generate the paths of output artifacts. The artifact paths are generated with a sub-path pattern `{job_id}/{task_id}/{output_key}` under the specified output directory. The service account specified in this pipeline must have the `storage.objects.get` and `storage.objects.create` permissions for this bucket.
         &quot;inputArtifacts&quot;: { # The runtime artifacts of the PipelineJob. The key will be the input artifact name and the value would be one of the InputArtifact.
@@ -1164,6 +1434,8 @@ Returns:
           },
         },
       },
+      &quot;satisfiesPzi&quot;: True or False, # Output only. Reserved for future use.
+      &quot;satisfiesPzs&quot;: True or False, # Output only. Reserved for future use.
       &quot;scheduleName&quot;: &quot;A String&quot;, # Output only. The schedule resource name. Only returned if the Pipeline is created by Schedule API.
       &quot;serviceAccount&quot;: &quot;A String&quot;, # The service account that the pipeline workload runs as. If not specified, the Compute Engine default service account in the project will be used. See https://cloud.google.com/compute/docs/access/service-accounts#default_service_account Users starting the pipeline must have the `iam.serviceAccounts.actAs` permission on this service account.
       &quot;startTime&quot;: &quot;A String&quot;, # Output only. Pipeline start time.
@@ -1179,17 +1451,17 @@ Returns:
 </div>
 
 <div class="method">
-    <code class="details" id="list_next">list_next()</code>
+    <code class="details" id="list_next">list_next(previous_request, previous_response)</code>
   <pre>Retrieves the next page of results.
 
-        Args:
-          previous_request: The request for the previous page. (required)
-          previous_response: The response from the request for the previous page. (required)
+Args:
+  previous_request: The request for the previous page. (required)
+  previous_response: The response from the request for the previous page. (required)
 
-        Returns:
-          A request object that you can call &#x27;execute()&#x27; on to request the next
-          page. Returns None if there are no more items in the collection.
-        </pre>
+Returns:
+  A request object that you can call &#x27;execute()&#x27; on to request the next
+  page. Returns None if there are no more items in the collection.
+</pre>
 </div>
 
 </body></html>
