@@ -1368,7 +1368,12 @@ class BatchHttpRequest(object):
     def __setstate__(self, state):
         self.__dict__.update(state)
         # Objects pickled by an earlier release have no _universe_domain.
-        self.__dict__.setdefault("_universe_domain", None)
+        if "_universe_domain" not in self.__dict__:
+            self._universe_domain = (
+                _universe.DEFAULT_UNIVERSE
+                if _universe.is_googleapis_host(getattr(self, "_batch_uri", None))
+                else None
+            )
 
     def _validate_http_credentials(self, http):
         """Validate outer and per-request credentials before sending the batch."""
