@@ -34,6 +34,7 @@ import pickle
 import random
 import socket
 import ssl
+import sys
 import tempfile
 import time
 import unittest
@@ -55,6 +56,8 @@ except ImportError:
     HAS_UNIVERSE = False
 
 from googleapiclient import _universe
+from googleapiclient import discovery as discovery_module
+from googleapiclient import http as http_module
 from googleapiclient.discovery import APICoreVersionError, build, build_from_document
 from googleapiclient.errors import BatchError, HttpError, InvalidChunkSizeError
 from googleapiclient.http import (
@@ -1909,14 +1912,16 @@ class _FakeUniverseCredentials(google.auth.credentials.Credentials):
 
     def __init__(self, universe_domain, valid=True):
         super().__init__()
+        self.token = "fake-token" if valid else None
         self._universe_domain = universe_domain
         self._valid = valid
         self.before_request = mock.create_autospec(
-            google.auth.credentials.Credentials.before_request, spec_set=True
+            super().before_request, spec_set=True
         )
-        self.refresh = mock.create_autospec(
-            google.auth.credentials.Credentials.refresh, spec_set=True
-        )
+        self.refresh = mock.create_autospec(super().refresh, spec_set=True)
+
+    def refresh(self, request):
+        pass  # pragma: NO COVER
 
     @property
     def universe_domain(self):
@@ -1931,8 +1936,8 @@ class _FakeUniverseCredentials(google.auth.credentials.Credentials):
         return not self._valid
 
 
-def _make_universe_credentials(universe_domain):
-    return _FakeUniverseCredentials(universe_domain)
+def _make_universe_credentials(universe_domain, valid=True):
+    return _FakeUniverseCredentials(universe_domain, valid=valid)
 
 
 def _read_datafile(filename):
@@ -1973,8 +1978,7 @@ class TestExecuteUniverseValidation(unittest.TestCase):
         )
 
     def _make_authorized_http(self, universe_domain, responses=(), valid=True):
-        creds = _make_universe_credentials(universe_domain)
-        creds.valid = valid
+        creds = _make_universe_credentials(universe_domain, valid=valid)
         http_mock = HttpMockSequence(list(responses))
         http = google_auth_httplib2.AuthorizedHttp(creds, http=http_mock)
         return http, creds, http_mock
@@ -2328,9 +2332,7 @@ class TestExecuteUniverseValidation(unittest.TestCase):
         batch.add(zoo.animals().list())
 
         second_req = zoo.animals().list()
-        second_req.http, tpc_creds, _ = self._make_authorized_http(
-            self.FAKE_UNIVERSE
-        )
+        second_req.http, tpc_creds, _ = self._make_authorized_http(self.FAKE_UNIVERSE)
         batch.add(second_req)
 
         gdu_http, _, gdu_http_mock = self._make_authorized_http(
@@ -2377,18 +2379,16 @@ class TestExecuteWithoutUniverseSupport(unittest.TestCase):
         cls.legacy_universe = module
 
     def setUp(self):
-        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher = mock.patch.dict(os.environ)
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
         os.environ.pop("GOOGLE_API_USE_MTLS_ENDPOINT", None)
 
-        discovery_patcher = mock.patch(
-            "googleapiclient.discovery._universe", self.legacy_universe
+        discovery_patcher = mock.patch.object(
+            discovery_module, "_universe", self.legacy_universe
         )
-        http_patcher = mock.patch(
-            "googleapiclient.http._universe", self.legacy_universe
-        )
+        http_patcher = mock.patch.object(http_module, "_universe", self.legacy_universe)
         discovery_patcher.start()
         http_patcher.start()
         self.addCleanup(discovery_patcher.stop)

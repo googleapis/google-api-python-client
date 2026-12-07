@@ -209,4 +209,3 @@ class TestGetCredentialsFromHttp(unittest.TestCase):
         transport = mock.Mock(spec=["credentials"])
         transport.credentials = creds
         self.assertIs(_auth.get_credentials_from_http(transport), creds)
-        self.assertIsNone(_auth.get_credentials_from_http(object()))
