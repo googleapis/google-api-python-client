@@ -2346,7 +2346,7 @@ class TestExecuteWithoutUniverseSupport(unittest.TestCase):
         )
         module = importlib.util.module_from_spec(spec)
         with mock.patch.dict(
-            "sys.modules", {"google.api_core.universe": None}
+            sys.modules, {"google.api_core.universe": None}
         ), mock.patch.dict(google.api_core.__dict__):
             google.api_core.__dict__.pop("universe", None)
             spec.loader.exec_module(module)
