@@ -2633,6 +2633,64 @@ class TestExecuteWithoutUniverseAttribute(_UniverseTestMixin, unittest.TestCase)
         self.assertEqual(restored.execute(), {})
         self.assertEqual(len(http_mock.request_sequence), 1)
 
+    @parameterized.expand(
+        [
+            (
+                "http_request",
+                lambda: HttpRequest(
+                    None, JsonModel().response, "https://www.foo.com/zoo/v1/animals"
+                ),
+            ),
+            (
+                "batch_http_request",
+                lambda: BatchHttpRequest(batch_uri="https://www.foo.com/batch/zoo/v1"),
+            ),
+        ]
+    )
+    def test_pickle_preserves_existing_universe_domain(self, _, factory):
+        obj = factory()
+        obj._universe_domain = self.FAKE_UNIVERSE
+        restored = pickle.loads(pickle.dumps(obj))
+        self.assertEqual(restored._universe_domain, self.FAKE_UNIVERSE)
+
+    def test_legacy_googleapis_batch_pickle_infers_default_universe(self):
+        batch = BatchHttpRequest(batch_uri="https://www.googleapis.com/batch/zoo/v1")
+        del batch.__dict__["_universe_domain"]
+        restored = pickle.loads(pickle.dumps(batch))
+        self.assertEqual(restored._universe_domain, _universe.DEFAULT_UNIVERSE)
+
+    def test_batch_allows_subrequest_missing_universe_attr(self):
+        """BatchHttpRequest handles a subrequest lacking _universe_domain."""
+        subrequest = HttpRequest(
+            None, JsonModel().response, "https://custom.example.com/resource"
+        )
+        del subrequest.__dict__["_universe_domain"]
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        callbacks = Callbacks()
+        batch.add(subrequest, callback=callbacks.f)
+
+        batch.execute(
+            http=HttpMockSequence([(self.BATCH_HEADERS, BATCH_SINGLE_RESPONSE)])
+        )
+
+        self.assertEqual(callbacks.responses["1"], {"foo": 42})
+
+    def test_media_download_allows_request_missing_universe_attr(self):
+        """MediaIoBaseDownload handles a request lacking _universe_domain."""
+        http_mock = HttpMockSequence(
+            [({"status": "200", "content-length": "5"}, b"hello")]
+        )
+        request = HttpRequest(
+            http_mock, JsonModel().response, "https://custom.example.com/media"
+        )
+        del request.__dict__["_universe_domain"]
+        buf = io.BytesIO()
+
+        _, done = MediaIoBaseDownload(buf, request).next_chunk()
+
+        self.assertTrue(done)
+        self.assertEqual(buf.getvalue(), b"hello")
+
 
 if __name__ == "__main__":
     logging.getLogger().setLevel(logging.ERROR)
