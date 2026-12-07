@@ -77,6 +77,38 @@ def _load_universe_module_without_universe():
     return module
 
 
+_VALID_GOOGLEAPIS_HOSTS = (
+    "https://www.googleapis.com/batch",
+    "https://www.googleapis.com/batch/zoo/v1",
+    "https://storage.googleapis.com/batch/storage/v1",
+    "https://googleapis.com/batch",
+    "http://www.googleapis.com/batch",
+    "https://a-b.sub.googleapis.com:443/batch",
+    "HTTPS://WWW.GOOGLEAPIS.COM/batch",
+)
+_INVALID_GOOGLEAPIS_HOSTS = (
+    "https://www.foo.com/batch",
+    "https://notgoogleapis.com/batch",
+    "https://www.googleapis.com@evil.com/batch",
+    "https://www.googleapis.com\\@evil.com/batch",
+    "https://www.googleapis.com\\batch",
+    "https://www.googleapis.com/batch#frag",
+    "https://www.googleapis.com:99999/batch",
+    "ftp://www.googleapis.com/batch",
+    "https:www.googleapis.com/batch",
+    "https://www.googleapis.com /batch",
+    "https://-a.googleapis.com/batch",
+    "https://a-.googleapis.com/batch",
+    "https://www.googleapis.com../batch",
+    "",
+    None,
+)
+_IS_GOOGLEAPIS_HOST_CASES = [
+    *((url, True) for url in _VALID_GOOGLEAPIS_HOSTS),
+    *((url, False) for url in _INVALID_GOOGLEAPIS_HOSTS),
+]
+
+
 @unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
 class UniverseHelpersTest(unittest.TestCase):
     FAKE_UNIVERSE = "foo.com"
@@ -100,35 +132,14 @@ class UniverseHelpersTest(unittest.TestCase):
         if hasattr(universe, "is_googleapis_host"):
             self.assertIs(_universe.is_googleapis_host, universe.is_googleapis_host)
 
-    def test_is_googleapis_host(self):
-        matching = (
-            "https://www.googleapis.com/batch",
-            "https://www.googleapis.com/batch/zoo/v1",
-            "https://storage.googleapis.com/batch/storage/v1",
-            "https://googleapis.com/batch",
-            "http://www.googleapis.com/batch",
-        )
-        non_matching = (
-            "https://www.foo.com/batch",
-            "https://notgoogleapis.com/batch",
-            "https://www.googleapis.com@evil.com/batch",
-            "https://www.googleapis.com\\@evil.com/batch",
-            "https://www.googleapis.com/batch#frag",
-            "https://www.googleapis.com:99999/batch",
-            "ftp://www.googleapis.com/batch",
-            "https:www.googleapis.com/batch",
-            "https://www.googleapis.com /batch",
-            "",
-            None,
-        )
-        for fn in (
-            _universe.is_googleapis_host,
-            self.fallback_universe.is_googleapis_host,
+    @parameterized.expand(_IS_GOOGLEAPIS_HOST_CASES)
+    def test_is_googleapis_host(self, url, expected):
+        for impl_name, fn in (
+            ("module", _universe.is_googleapis_host),
+            ("fallback", self.fallback_universe.is_googleapis_host),
         ):
-            for url in matching:
-                self.assertTrue(fn(url), msg=url)
-            for url in non_matching:
-                self.assertFalse(fn(url), msg=url)
+            with self.subTest(impl=impl_name):
+                self.assertIs(fn(url), expected, msg=repr(url))
 
     @parameterized.expand(
         [
@@ -352,28 +363,10 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
                 None, _make_credentials(self.FAKE_UNIVERSE)
             )
 
-    def test_is_googleapis_host_without_universe_support(self):
-        self.assertTrue(
-            self.legacy_universe.is_googleapis_host(
-                "https://www.googleapis.com/batch/zoo/v1"
-            )
-        )
-        self.assertFalse(
-            self.legacy_universe.is_googleapis_host("https://www.foo.com/batch")
-        )
-        self.assertFalse(
-            self.legacy_universe.is_googleapis_host(
-                "https://www.googleapis.com@evil.com/batch"
-            )
-        )
-        self.assertFalse(
-            self.legacy_universe.is_googleapis_host(
-                "https://www.googleapis.com:99999/batch"
-            )
-        )
-        self.assertFalse(self.legacy_universe.is_googleapis_host(""))
-        self.assertFalse(
-            self.legacy_universe.is_googleapis_host("ftp://www.googleapis.com/batch")
+    @parameterized.expand(_IS_GOOGLEAPIS_HOST_CASES)
+    def test_is_googleapis_host_without_universe_support(self, url, expected):
+        self.assertIs(
+            self.legacy_universe.is_googleapis_host(url), expected, msg=repr(url)
         )
 
 
