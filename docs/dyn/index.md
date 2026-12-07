@@ -160,10 +160,6 @@
 * [v2](http://googleapis.github.io/google-api-python-client/docs/dyn/appsmarket_v2.html)
 
 
-## area120tables
-* [v1alpha1](http://googleapis.github.io/google-api-python-client/docs/dyn/area120tables_v1alpha1.html)
-
-
 ## areainsights
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/areainsights_v1.html)
 
@@ -179,6 +175,10 @@
 * [v1beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/assuredworkloads_v1beta1.html)
 
 
+## auditmanager
+* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/auditmanager_v1.html)
+
+
 ## authorizedbuyersmarketplace
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/authorizedbuyersmarketplace_v1.html)
 * [v1alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/authorizedbuyersmarketplace_v1alpha.html)
@@ -187,6 +187,7 @@
 
 ## backupdr
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/backupdr_v1.html)
+* [v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/backupdr_v1beta.html)
 
 
 ## baremetalsolution
@@ -414,6 +415,11 @@
 * [v2beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/cloudtrace_v2beta1.html)
 
 
+## colaboratory
+* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/colaboratory_v1.html)
+* [v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/colaboratory_v1beta.html)
+
+
 ## composer
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/composer_v1.html)
 * [v1beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/composer_v1beta1.html)
@@ -422,6 +428,7 @@
 ## compute
 * [alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/compute_alpha.html)
 * [beta](http://googleapis.github.io/google-api-python-client/docs/dyn/compute_beta.html)
+* [preview](http://googleapis.github.io/google-api-python-client/docs/dyn/compute_preview.html)
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/compute_v1.html)
 
 
@@ -524,7 +531,6 @@
 
 ## dataproc
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/dataproc_v1.html)
-* [v2](http://googleapis.github.io/google-api-python-client/docs/dyn/dataproc_v2.html)
 
 
 ## datastore
@@ -536,6 +542,10 @@
 ## datastream
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/datastream_v1.html)
 * [v1alpha1](http://googleapis.github.io/google-api-python-client/docs/dyn/datastream_v1alpha1.html)
+
+
+## deepreview
+* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/deepreview_v1.html)
 
 
 ## deploymentmanager
@@ -551,6 +561,11 @@
 ## developerknowledge
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/developerknowledge_v1.html)
 * [v1alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/developerknowledge_v1alpha.html)
+
+
+## devicerun
+* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/devicerun_v1.html)
+* [v1alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/devicerun_v1alpha.html)
 
 
 ## dfareporting
@@ -583,6 +598,7 @@
 * [v2](http://googleapis.github.io/google-api-python-client/docs/dyn/displayvideo_v2.html)
 * [v3](http://googleapis.github.io/google-api-python-client/docs/dyn/displayvideo_v3.html)
 * [v4](http://googleapis.github.io/google-api-python-client/docs/dyn/displayvideo_v4.html)
+* [v5](http://googleapis.github.io/google-api-python-client/docs/dyn/displayvideo_v5.html)
 
 
 ## dlp
@@ -765,8 +781,6 @@
 
 
 ## gmailpostmastertools
-* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/gmailpostmastertools_v1.html)
-* [v1beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/gmailpostmastertools_v1beta1.html)
 * [v2](http://googleapis.github.io/google-api-python-client/docs/dyn/gmailpostmastertools_v2.html)
 
 
@@ -780,6 +794,7 @@
 
 ## health
 * [v4](http://googleapis.github.io/google-api-python-client/docs/dyn/health_v4.html)
+* [v4beta](http://googleapis.github.io/google-api-python-client/docs/dyn/health_v4beta.html)
 
 
 ## healthcare
@@ -826,6 +841,7 @@
 
 ## integrations
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/integrations_v1.html)
+* [v2](http://googleapis.github.io/google-api-python-client/docs/dyn/integrations_v2.html)
 
 
 ## jobs
@@ -901,31 +917,18 @@
 
 ## merchantapi
 * [accounts_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_accounts_v1.html)
-* [accounts_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_accounts_v1beta.html)
 * [conversions_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_conversions_v1.html)
-* [conversions_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_conversions_v1beta.html)
 * [datasources_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_datasources_v1.html)
-* [datasources_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_datasources_v1beta.html)
 * [inventories_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_inventories_v1.html)
-* [inventories_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_inventories_v1beta.html)
 * [issueresolution_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_issueresolution_v1.html)
-* [issueresolution_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_issueresolution_v1beta.html)
 * [lfp_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_lfp_v1.html)
-* [lfp_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_lfp_v1beta.html)
 * [loyaltycustomers_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_loyaltycustomers_v1.html)
 * [notifications_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_notifications_v1.html)
-* [notifications_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_notifications_v1beta.html)
 * [ordertracking_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_ordertracking_v1.html)
-* [ordertracking_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_ordertracking_v1beta.html)
 * [products_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_products_v1.html)
-* [products_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_products_v1beta.html)
 * [promotions_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_promotions_v1.html)
-* [promotions_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_promotions_v1beta.html)
 * [quota_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_quota_v1.html)
-* [quota_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_quota_v1beta.html)
 * [reports_v1](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_reports_v1.html)
-* [reports_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_reports_v1beta.html)
-* [reviews_v1beta](http://googleapis.github.io/google-api-python-client/docs/dyn/merchantapi_reviews_v1beta.html)
 
 
 ## metastore
@@ -954,6 +957,7 @@
 
 ## mybusinessbusinessinformation
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/mybusinessbusinessinformation_v1.html)
+* [v1alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/mybusinessbusinessinformation_v1alpha.html)
 
 
 ## mybusinesslodging

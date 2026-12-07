@@ -18,6 +18,16 @@
 "endpoints": [
 {
 "description": "Regional Endpoint",
+"endpointUrl": "https://looker.asia-south1.rep.googleapis.com/",
+"location": "asia-south1"
+},
+{
+"description": "Regional Endpoint",
+"endpointUrl": "https://looker.asia-south2.rep.googleapis.com/",
+"location": "asia-south2"
+},
+{
+"description": "Regional Endpoint",
 "endpointUrl": "https://looker.us-central1.rep.googleapis.com/",
 "location": "us-central1"
 },
@@ -800,7 +810,7 @@
 }
 }
 },
-"revision": "20260903",
+"revision": "20261108",
 "rootUrl": "https://looker.googleapis.com/",
 "schemas": {
 "AdminSettings": {
@@ -808,7 +818,7 @@
 "id": "AdminSettings",
 "properties": {
 "allowedEmailDomains": {
-"description": "Email domain allowlist for the instance.",
+"description": "Optional. Email domain allowlist for the instance.",
 "items": {
 "type": "string"
 },
@@ -817,10 +827,75 @@
 },
 "type": "object"
 },
+"AuthType": {
+"description": "Auth type for the Looker instance.",
+"id": "AuthType",
+"properties": {
+"googleAuthEnabled": {
+"description": "Optional. Whether google auth is enabled on the Looker instance.",
+"type": "boolean"
+},
+"workforceAuthEnabled": {
+"description": "Optional. Whether Workforce auth is enabled on the Looker instance.",
+"type": "boolean"
+}
+},
+"type": "object"
+},
 "CancelOperationRequest": {
 "description": "The request message for Operations.CancelOperation.",
 "id": "CancelOperationRequest",
 "properties": {},
+"type": "object"
+},
+"ComponentMetrics": {
+"description": "ComponentMetrics contains sizing, timing, retries, and metrics for an exported component.",
+"id": "ComponentMetrics",
+"properties": {
+"duration": {
+"description": "Duration of the component export.",
+"format": "google-duration",
+"type": "string"
+},
+"endTime": {
+"description": "End timestamp of the component export.",
+"format": "google-datetime",
+"type": "string"
+},
+"retryCount": {
+"description": "Number of retries during the component export.",
+"format": "int32",
+"type": "integer"
+},
+"sizeGb": {
+"description": "Size of the exported component in gigabytes.",
+"format": "double",
+"type": "number"
+},
+"startTime": {
+"description": "Start timestamp of the component export.",
+"format": "google-datetime",
+"type": "string"
+},
+"type": {
+"description": "Type of the exported component.",
+"enum": [
+"TYPE_UNSPECIFIED",
+"BQ_ESA",
+"DB",
+"FS",
+"ALL"
+],
+"enumDescriptions": [
+"Unspecified component type.",
+"BigQuery Elite System Activity component.",
+"Database component.",
+"File system component.",
+"Overall Export Job."
+],
+"type": "string"
+}
+},
 "type": "object"
 },
 "ControlledEgressConfig": {
@@ -854,11 +929,11 @@
 "id": "CustomDomain",
 "properties": {
 "domain": {
-"description": "Domain name.",
+"description": "Optional. Domain name.",
 "type": "string"
 },
 "state": {
-"description": "Domain state.",
+"description": "Output only. Domain state.",
 "enum": [
 "CUSTOM_DOMAIN_STATE_UNSPECIFIED",
 "UNVERIFIED",
@@ -877,6 +952,7 @@
 "ManagedCertificate is not ready.",
 "Status is not known."
 ],
+"readOnly": true,
 "type": "string"
 }
 },
@@ -934,7 +1010,7 @@
 "id": "EncryptionConfig",
 "properties": {
 "kmsKeyName": {
-"description": "Name of the CMEK key in KMS (input parameter).",
+"description": "Optional. Immutable. Name of the CMEK key in KMS (input parameter).",
 "type": "string"
 },
 "kmsKeyNameVersion": {
@@ -990,6 +1066,10 @@
 "description": "ExportMetadata represents the metadata of the exported artifacts. The metadata.json file in export artifact can be parsed as this message",
 "id": "ExportMetadata",
 "properties": {
+"esaMigrationToken": {
+"description": "Opaque capability token for O2C Elite System Activity (ESA) direct dataset migration, encrypted by the exporter with the export encryption key (base64-encoded Cloud KMS ciphertext). It is minted by the exporter together with the cloned source dataset; Looker Core CLH decrypts it with the import's service account and presents the plaintext to Looker Original when the import requests access to that dataset.",
+"type": "string"
+},
 "esaSourceDatasetId": {
 "description": "Source BigQuery dataset (formatted as `project_id:dataset_id`) for O2C Elite System Activity (ESA) direct dataset migration.",
 "type": "string"
@@ -997,6 +1077,14 @@
 "exportEncryptionKey": {
 "$ref": "ExportMetadataEncryptionKey",
 "description": "Encryption key that was used to encrypt the export artifacts."
+},
+"exportMetrics": {
+"$ref": "ExportMetrics",
+"description": "Overall export metrics, timing, and component telemetry."
+},
+"exportTime": {
+"description": "A string of digits representing the number of microseconds since the Unix epoch when the export was created. Used to identify the cloned source Elite System Activity (ESA) BigQuery dataset for O2C direct dataset migration.",
+"type": "string"
 },
 "filePaths": {
 "description": "List of files created as part of export artifact (excluding the metadata). The paths are relative to the folder containing the metadata.",
@@ -1026,12 +1114,14 @@
 "enum": [
 "SOURCE_UNSPECIFIED",
 "LOOKER_CORE",
-"LOOKER_ORIGINAL"
+"LOOKER_ORIGINAL",
+"LOOKER_SELF_HOSTED"
 ],
 "enumDescriptions": [
 "Source not specified",
 "Source of export is Looker Core",
-"Source of export is Looker Original"
+"Source of export is Looker Original",
+"Source of export is Self-Hosted Looker"
 ],
 "type": "string"
 }
@@ -1048,6 +1138,24 @@
 },
 "version": {
 "description": "Version of the CMEK.",
+"type": "string"
+}
+},
+"type": "object"
+},
+"ExportMetrics": {
+"description": "ExportMetrics contains overall export execution metrics, timing, and component telemetry.",
+"id": "ExportMetrics",
+"properties": {
+"componentMetrics": {
+"description": "Metrics and telemetry for each exported component.",
+"items": {
+"$ref": "ComponentMetrics"
+},
+"type": "array"
+},
+"instanceInternalName": {
+"description": "Internal name of the instance being exported.",
 "type": "string"
 }
 },
@@ -1111,7 +1219,11 @@
 },
 "adminSettings": {
 "$ref": "AdminSettings",
-"description": "Looker Instance Admin settings."
+"description": "Optional. Looker Instance Admin settings."
+},
+"authType": {
+"$ref": "AuthType",
+"description": "Optional. Auth type for the Looker instance."
 },
 "catalogIntegrationOptOut": {
 "description": "Optional. Indicates whether catalog integration is disabled for the Looker instance.",
@@ -1132,7 +1244,7 @@
 "type": "string"
 },
 "consumerNetwork": {
-"description": "Network name in the consumer project. Format: `projects/{project}/global/networks/{network}`. Note that the consumer network may be in a different GCP project than the consumer project that is hosting the Looker Instance.",
+"description": "Optional. Network name in the consumer project. Format: `projects/{project}/global/networks/{network}`. Note that the consumer network may be in a different GCP project than the consumer project that is hosting the Looker Instance.",
 "type": "string"
 },
 "controlledEgressConfig": {
@@ -1151,11 +1263,11 @@
 },
 "customDomain": {
 "$ref": "CustomDomain",
-"description": "Custom domain configuration for the instance."
+"description": "Optional. Custom domain configuration for the instance."
 },
 "denyMaintenancePeriod": {
 "$ref": "DenyMaintenancePeriod",
-"description": "Maintenance denial period for this instance."
+"description": "Optional. Maintenance denial period for this instance."
 },
 "egressPublicIp": {
 "description": "Output only. Public Egress IP (IPv4).",
@@ -1164,7 +1276,7 @@
 },
 "encryptionConfig": {
 "$ref": "EncryptionConfig",
-"description": "Encryption configuration (CMEK). Only set if CMEK has been enabled on the instance."
+"description": "Optional. Encryption configuration (CMEK). Only set if CMEK has been enabled on the instance."
 },
 "fipsEnabled": {
 "description": "Optional. Whether FIPS is enabled on the Looker instance.",
@@ -1210,11 +1322,12 @@
 },
 "maintenanceSchedule": {
 "$ref": "MaintenanceSchedule",
-"description": "Maintenance schedule for this instance."
+"description": "Output only. Maintenance schedule for this instance.",
+"readOnly": true
 },
 "maintenanceWindow": {
 "$ref": "MaintenanceWindow",
-"description": "Maintenance window for this instance."
+"description": "Optional. Maintenance window for this instance."
 },
 "name": {
 "description": "Output only. Format: `projects/{project}/locations/{location}/instances/{instance}`.",
@@ -1223,14 +1336,14 @@
 },
 "oauthConfig": {
 "$ref": "OAuthConfig",
-"description": "Looker instance OAuth login settings."
+"description": "Optional. Looker instance OAuth login settings."
 },
 "periodicExportConfig": {
 "$ref": "PeriodicExportConfig",
 "description": "Optional. Configuration for periodic export."
 },
 "platformEdition": {
-"description": "Platform edition.",
+"description": "Optional. Platform edition. Marked as OPTIONAL for backward compatibility, though it is required during instance creation.",
 "enum": [
 "PLATFORM_EDITION_UNSPECIFIED",
 "LOOKER_CORE_TRIAL",
@@ -1262,7 +1375,7 @@
 "type": "string"
 },
 "privateIpEnabled": {
-"description": "Whether private IP is enabled on the Looker instance.",
+"description": "Optional. Whether private IP is enabled on the Looker instance.",
 "type": "boolean"
 },
 "pscConfig": {
@@ -1274,7 +1387,7 @@
 "type": "boolean"
 },
 "publicIpEnabled": {
-"description": "Whether public IP is enabled on the Looker instance.",
+"description": "Optional. Whether public IP is enabled on the Looker instance.",
 "type": "boolean"
 },
 "releaseChannel": {
@@ -1294,7 +1407,7 @@
 "type": "string"
 },
 "reservedRange": {
-"description": "Name of a reserved IP address range within the Instance.consumer_network, to be used for private services access connection. May or may not be specified in a create request.",
+"description": "Optional. Name of a reserved IP address range within the Instance.consumer_network, to be used for private services access connection. May or may not be specified in a create request.",
 "type": "string"
 },
 "satisfiesPzi": {
