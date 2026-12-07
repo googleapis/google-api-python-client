@@ -126,19 +126,20 @@ except ImportError:
             return False
         try:
             parsed = urllib.parse.urlsplit(url)
-            if parsed.scheme not in ("http", "https") or not url[
-                len(parsed.scheme) :
-            ].startswith("://"):
-                return False
-            if "@" in parsed.netloc:
-                return False
+            # Accessing .port validates the port number (raises ValueError if invalid).
             _ = parsed.port
-            host = parsed.hostname or ""
-            return bool(
-                host and host.isascii() and _GOOGLEAPIS_HOST_PATTERN.fullmatch(host)
-            )
         except ValueError:
             return False
+        if parsed.scheme not in ("http", "https") or not url[
+            len(parsed.scheme) :
+        ].startswith("://"):
+            return False
+        if "@" in parsed.netloc:
+            return False
+        host = (parsed.hostname or "").removesuffix(".")
+        return bool(
+            host and host.isascii() and _GOOGLEAPIS_HOST_PATTERN.fullmatch(host)
+        )
 
 
 def check_api_core_compatible_with_credentials_universe(credentials):
