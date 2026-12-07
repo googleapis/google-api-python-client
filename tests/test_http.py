@@ -1904,12 +1904,35 @@ class TestMediaUploadSerialization(unittest.TestCase):
                     MediaFileUpload.from_json(payload)
 
 
+class _FakeUniverseCredentials(google.auth.credentials.Credentials):
+    """Lightweight in-memory Credentials fake with configurable universe_domain."""
+
+    def __init__(self, universe_domain, valid=True):
+        super().__init__()
+        self._universe_domain = universe_domain
+        self._valid = valid
+        self.before_request = mock.create_autospec(
+            google.auth.credentials.Credentials.before_request, spec_set=True
+        )
+        self.refresh = mock.create_autospec(
+            google.auth.credentials.Credentials.refresh, spec_set=True
+        )
+
+    @property
+    def universe_domain(self):
+        return self._universe_domain
+
+    @property
+    def valid(self):
+        return self._valid
+
+    @property
+    def expired(self):
+        return not self._valid
+
+
 def _make_universe_credentials(universe_domain):
-    credentials = mock.Mock(spec=google.auth.credentials.Credentials)
-    credentials.universe_domain = universe_domain
-    credentials.valid = True
-    credentials.expired = False
-    return credentials
+    return _FakeUniverseCredentials(universe_domain)
 
 
 def _read_datafile(filename):
