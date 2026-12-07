@@ -2267,13 +2267,21 @@ class TestExecuteUniverseValidation(_UniverseTestMixin, unittest.TestCase):
         self.assertEqual(http_mock.request_sequence, [])
         creds.before_request.assert_not_called()
 
-    def test_batch_execute_legacy_batch_with_custom_universe_override_raises(self):
-        batch = BatchHttpRequest()
-        batch.add(
-            HttpRequest(
-                None, JsonModel().response, "https://www.googleapis.com/zoo/v1/animals"
-            )
-        )
+    @parameterized.expand(
+        [
+            ("legacy_default_uri", None, "https://www.googleapis.com/zoo/v1/animals"),
+            (
+                "api_specific_googleapis_uri",
+                "https://storage.googleapis.com/batch/storage/v1",
+                "https://storage.googleapis.com/x",
+            ),
+        ]
+    )
+    def test_batch_execute_googleapis_uri_with_custom_universe_override_raises(
+        self, _, batch_uri, request_uri
+    ):
+        batch = BatchHttpRequest(batch_uri=batch_uri)
+        batch.add(HttpRequest(None, JsonModel().response, request_uri))
         tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
         with self.assertRaisesRegex(universe.UniverseMismatchError, r"universe"):
             batch.execute(http=tpc_http)
@@ -2292,21 +2300,6 @@ class TestExecuteUniverseValidation(_UniverseTestMixin, unittest.TestCase):
 
         with self.assertRaisesRegex(universe.UniverseMismatchError, r"universe"):
             batch.execute()
-        self.assertEqual(http_mock.request_sequence, [])
-        creds.before_request.assert_not_called()
-
-    def test_batch_execute_api_specific_googleapis_uri_standalone_tpc_override_raises(
-        self,
-    ):
-        batch = BatchHttpRequest(
-            batch_uri="https://storage.googleapis.com/batch/storage/v1"
-        )
-        batch.add(
-            HttpRequest(None, JsonModel().response, "https://storage.googleapis.com/x")
-        )
-        tpc_http, creds, http_mock = self._make_authorized_http(self.FAKE_UNIVERSE)
-        with self.assertRaisesRegex(universe.UniverseMismatchError, r"universe"):
-            batch.execute(http=tpc_http)
         self.assertEqual(http_mock.request_sequence, [])
         creds.before_request.assert_not_called()
 
