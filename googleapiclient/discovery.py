@@ -1639,6 +1639,8 @@ class Resource(object):
 
         Raises:
             UniverseMismatchError: If the configured universe domain is not valid.
+            APICoreVersionError: If google-api-core < 2.18.0 and the credentials
+                belong to a non-default universe.
         """
         if not self._credentials_validated:
             credentials = _auth.get_credentials_from_http(self._http)
