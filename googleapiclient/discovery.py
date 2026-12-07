@@ -1642,12 +1642,11 @@ class Resource(object):
         """
         if not self._credentials_validated:
             credentials = _auth.get_credentials_from_http(self._http)
-            self._credentials_validated = (
-                _universe.validate_request_credentials_universe(
-                    self._universe_domain,
-                    credentials,
-                )
+            _universe.validate_request_credentials_universe(
+                self._universe_domain,
+                credentials,
             )
+            self._credentials_validated = True
         return self._credentials_validated
 
 

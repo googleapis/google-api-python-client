@@ -229,26 +229,18 @@ class UniverseHelpersTest(unittest.TestCase):
                 fn("invalid")
 
     def test_validate_request_credentials_universe_accepts_matching_and_exempt(self):
-        self.assertTrue(
-            _universe.validate_request_credentials_universe(self.FAKE_UNIVERSE, None)
+        _universe.validate_request_credentials_universe(self.FAKE_UNIVERSE, None)
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
         )
-        self.assertTrue(
-            _universe.validate_request_credentials_universe(
-                self.FAKE_UNIVERSE, google.auth.credentials.AnonymousCredentials()
-            )
-        )
-        self.assertTrue(
-            _universe.validate_request_credentials_universe(
-                self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE)
-            )
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, _make_credentials(self.FAKE_UNIVERSE)
         )
 
     def test_validate_request_credentials_universe_exempts_aio_anonymous(self):
         aio_credentials = pytest.importorskip("google.auth.aio.credentials")
-        self.assertTrue(
-            _universe.validate_request_credentials_universe(
-                self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
-            )
+        _universe.validate_request_credentials_universe(
+            self.FAKE_UNIVERSE, aio_credentials.AnonymousCredentials()
         )
 
     def test_validate_request_credentials_universe_mismatch_raises(self):

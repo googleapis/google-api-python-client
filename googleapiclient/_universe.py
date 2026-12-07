@@ -162,9 +162,6 @@ def validate_request_credentials_universe(client_universe, credentials):
         client_universe: The universe domain the request targets.
         credentials: The credentials to check, or ``None`` if none are set.
 
-    Returns:
-        bool: ``True`` if the request may be sent with these credentials.
-
     Raises:
         UniverseMismatchError: If the credentials belong to another universe.
         APICoreVersionError: If google-api-core < 2.18.0 and the credentials
@@ -174,10 +171,10 @@ def validate_request_credentials_universe(client_universe, credentials):
         # Without google.api_core.universe (< 2.18.0), the client can only
         # target the default universe; reject non-default credentials.
         check_api_core_compatible_with_credentials_universe(credentials)
-        return True
+        return
     if credentials is None or isinstance(credentials, _ANONYMOUS_CREDENTIAL_TYPES):
-        return True
+        return
     # Intentionally call compare_domains directly rather than
     # google.api_core.universe.validate_credentials_universe so uncached
     # Compute Engine credentials are checked before attaching a token.
-    return api_core_universe.compare_domains(client_universe, credentials)
+    api_core_universe.compare_domains(client_universe, credentials)
