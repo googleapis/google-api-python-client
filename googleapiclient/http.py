@@ -811,6 +811,9 @@ class MediaIoBaseDownload(object):
         Raises:
           googleapiclient.errors.HttpError if the response was not a 2xx.
           httplib2.HttpLib2Error if a transport error has occurred.
+          google.api_core.universe.UniverseMismatchError if the credentials
+            attached to ``self._request.http`` belong to a different universe
+            domain than the client.
         """
         headers = self._headers.copy()
         headers["range"] = "bytes=%d-%d" % (
@@ -1091,6 +1094,9 @@ class HttpRequest(object):
         Raises:
           googleapiclient.errors.HttpError if the response was not a 2xx.
           httplib2.HttpLib2Error if a transport error has occurred.
+          google.api_core.universe.UniverseMismatchError if the credentials
+            attached to ``http`` belong to a different universe domain than the
+            client.
         """
         if http is None:
             http = self.http
@@ -1697,6 +1703,9 @@ class BatchHttpRequest(object):
         Raises:
           httplib2.HttpLib2Error if a transport error has occurred.
           googleapiclient.errors.BatchError if the response is the wrong format.
+          google.api_core.universe.UniverseMismatchError if the credentials
+            attached to ``http`` or any subrequest belong to a different
+            universe domain than the batch or its subrequests.
         """
         # If we have no requests return
         if len(self._order) == 0:
