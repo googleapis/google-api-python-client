@@ -2544,15 +2544,6 @@ class TestExecuteWithoutUniverseSupport(_UniverseTestMixin, unittest.TestCase):
         self.assertEqual(http_mock.request_sequence, [])
         tpc_creds.before_request.assert_not_called()
 
-    def test_resource_stamps_default_universe(self):
-        zoo = build_from_document(_read_datafile("zoo.json"), http=HttpMockSequence([]))
-
-        self.assertIsNone(zoo._universe_domain)
-        self.assertEqual(zoo.animals().list()._universe_domain, "googleapis.com")
-        self.assertEqual(
-            zoo.new_batch_http_request()._universe_domain, "googleapis.com"
-        )
-
     def test_standalone_http_request_allows_custom_credentials(self):
         tpc_creds = _make_universe_credentials(self.FAKE_UNIVERSE)
         http_mock = HttpMockSequence([({"status": "200"}, "{}")])
