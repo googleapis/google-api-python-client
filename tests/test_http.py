@@ -1925,7 +1925,7 @@ class TestExecuteUniverseValidation(unittest.TestCase):
     OTHER_UNIVERSE = "bar.com"
 
     def setUp(self):
-        environ_patcher = mock.patch.dict("os.environ")
+        environ_patcher = mock.patch.dict(os.environ)
         environ_patcher.start()
         self.addCleanup(environ_patcher.stop)
         os.environ.pop("GOOGLE_CLOUD_UNIVERSE_DOMAIN", None)
@@ -1992,21 +1992,29 @@ class TestExecuteUniverseValidation(unittest.TestCase):
         self.assertEqual(len(http_mock.request_sequence), 1)
         self.assertIn(self.FAKE_UNIVERSE, http_mock.request_sequence[0][0])
 
-    def test_http_request_execute_http_override_anonymous_and_unauthenticated_succeed(
-        self,
+    @parameterized.expand(
+        [
+            ("anonymous_credentials", True),
+            ("unauthenticated_http", False),
+        ]
+    )
+    def test_http_request_execute_http_override_exempt_transport_succeeds(
+        self, _, wrap_anonymous
     ):
         request = self._build_zoo(universe_domain=self.FAKE_UNIVERSE).animals().list()
-
-        anon_mock = HttpMockSequence([({"status": "200"}, "{}")])
-        anon_http = google_auth_httplib2.AuthorizedHttp(
-            google.auth.credentials.AnonymousCredentials(), http=anon_mock
+        http_mock = HttpMockSequence([({"status": "200"}, "{}")])
+        override_http = (
+            google_auth_httplib2.AuthorizedHttp(
+                google.auth.credentials.AnonymousCredentials(), http=http_mock
+            )
+            if wrap_anonymous
+            else http_mock
         )
-        self.assertEqual(request.execute(http=anon_http), {})
-        self.assertEqual(len(anon_mock.request_sequence), 1)
 
-        plain_mock = HttpMockSequence([({"status": "200"}, "{}")])
-        self.assertEqual(request.execute(http=plain_mock), {})
-        self.assertEqual(len(plain_mock.request_sequence), 1)
+        result = request.execute(http=override_http)
+
+        self.assertEqual(result, {})
+        self.assertEqual(len(http_mock.request_sequence), 1)
 
     @unittest.skipUnless(
         hasattr(google.auth.compute_engine.Credentials, "universe_domain"),
@@ -2017,7 +2025,6 @@ class TestExecuteUniverseValidation(unittest.TestCase):
 
         gce_creds = google.auth.compute_engine.Credentials()
         gce_creds._universe_domain_cached = False
-        gce_creds.before_request = mock.Mock()
         http_mock = HttpMockSequence([])
         override_http = google_auth_httplib2.AuthorizedHttp(gce_creds, http=http_mock)
 
@@ -2026,7 +2033,9 @@ class TestExecuteUniverseValidation(unittest.TestCase):
             "universe_domain",
             new_callable=mock.PropertyMock,
             return_value=self.FAKE_UNIVERSE,
-        ) as mock_universe_domain:
+        ) as mock_universe_domain, mock.patch.object(
+            gce_creds, "before_request", autospec=True, spec_set=True
+        ):
             self._assert_mismatch_raises(
                 lambda: request.execute(http=override_http), gce_creds, http_mock
             )
@@ -2171,8 +2180,6 @@ class TestExecuteUniverseValidation(unittest.TestCase):
 
         gce_creds = google.auth.compute_engine.Credentials()
         gce_creds._universe_domain_cached = False
-        gce_creds.before_request = mock.Mock()
-        gce_creds.refresh = mock.Mock()
         http_mock = HttpMockSequence([])
         override_http = google_auth_httplib2.AuthorizedHttp(gce_creds, http=http_mock)
 
@@ -2181,7 +2188,11 @@ class TestExecuteUniverseValidation(unittest.TestCase):
             "universe_domain",
             new_callable=mock.PropertyMock,
             return_value=self.FAKE_UNIVERSE,
-        ) as mock_universe_domain:
+        ) as mock_universe_domain, mock.patch.object(
+            gce_creds, "before_request", autospec=True, spec_set=True
+        ), mock.patch.object(
+            gce_creds, "refresh", autospec=True, spec_set=True
+        ):
             self._assert_mismatch_raises(
                 lambda: batch.execute(http=override_http),
                 gce_creds,
@@ -2287,6 +2298,40 @@ class TestExecuteUniverseValidation(unittest.TestCase):
         self._assert_mismatch_raises(
             lambda: batch.execute(http=gdu_http), tpc_creds, gdu_http_mock
         )
+
+    def test_batch_execute_second_subrequest_mutated_http_mismatch_raises(self):
+        zoo = self._build_zoo()
+        batch = zoo.new_batch_http_request()
+        batch.add(zoo.animals().list())
+
+        second_req = zoo.animals().list()
+        second_req.http, tpc_creds, _ = self._make_authorized_http(
+            self.FAKE_UNIVERSE
+        )
+        batch.add(second_req)
+
+        gdu_http, _, gdu_http_mock = self._make_authorized_http(
+            universe.DEFAULT_UNIVERSE
+        )
+        with self.assertRaisesRegex(universe.UniverseMismatchError, r"universe"):
+            batch.execute(http=gdu_http)
+        self.assertEqual(gdu_http_mock.request_sequence, [])
+        tpc_creds.before_request.assert_not_called()
+
+    def test_batch_execute_second_subrequest_cross_universe_raises(self):
+        gdu_zoo = self._build_zoo()
+        tpc_zoo = self._build_zoo(universe_domain=self.FAKE_UNIVERSE)
+        batch = BatchHttpRequest(batch_uri="https://custom.example.com/batch")
+        batch.add(gdu_zoo.animals().list())
+        batch.add(tpc_zoo.animals().list())
+
+        gdu_http, creds, gdu_http_mock = self._make_authorized_http(
+            universe.DEFAULT_UNIVERSE
+        )
+        with self.assertRaisesRegex(universe.UniverseMismatchError, r"universe"):
+            batch.execute(http=gdu_http)
+        self.assertEqual(gdu_http_mock.request_sequence, [])
+        creds.before_request.assert_not_called()
 
 
 class TestExecuteWithoutUniverseSupport(unittest.TestCase):

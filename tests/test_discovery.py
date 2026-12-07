@@ -3074,7 +3074,7 @@ class Universe(unittest.TestCase):
 
         def test_validate_credentials_with_no_universe(self):
             fake_universe = "foo.com"
-            creds_without_universe = mock.Mock(spec=[])
+            creds_without_universe = object()
 
             http = google_auth_httplib2.AuthorizedHttp(
                 credentials=creds_without_universe, http=build_http()
@@ -3105,7 +3105,22 @@ class Universe(unittest.TestCase):
             with self.assertRaises(universe.UniverseMismatchError):
                 service._validate_credentials()
 
-        def test_validate_credentials_without_credentials_in_custom_universe(self):
+        @parameterized.expand(
+            [
+                ("developer_key", lambda: {"developerKey": "fake-key"}),
+                (
+                    "authorized_http_without_credentials",
+                    lambda: {
+                        "http": google_auth_httplib2.AuthorizedHttp(
+                            credentials=None, http=build_http()
+                        )
+                    },
+                ),
+            ]
+        )
+        def test_validate_credentials_without_credentials_in_custom_universe(
+            self, _, build_kwargs_factory
+        ):
             fake_universe = "foo.com"
             discovery = read_datafile("zoo.json")
             client_options = google.api_core.client_options.ClientOptions(
@@ -3114,22 +3129,14 @@ class Universe(unittest.TestCase):
 
             service = build_from_document(
                 discovery,
-                developerKey="fake-key",
                 client_options=client_options,
+                **build_kwargs_factory(),
             )
-            assert service._validate_credentials()
+            validated = service._validate_credentials()
             request = service.animals().list()
-            assert request._universe_domain == fake_universe
 
-            http = google_auth_httplib2.AuthorizedHttp(
-                credentials=None, http=build_http()
-            )
-            service = build_from_document(
-                discovery,
-                http=http,
-                client_options=client_options,
-            )
-            assert service._validate_credentials()
+            assert validated
+            assert request._universe_domain == fake_universe
 
         def test_validate_credentials_with_default_universe(self):
             fake_universe = "foo.com"

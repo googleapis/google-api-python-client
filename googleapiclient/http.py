@@ -1382,24 +1382,24 @@ class BatchHttpRequest(object):
         # cross-universe batches and mismatched overrides fail before any token
         # refresh or network send.
         creds_by_id = {}
-        for transport in (http, *(self._requests[i].http for i in self._order)):
-            creds = _auth.get_credentials_from_http(transport)
-            if creds is not None:
-                creds_by_id[id(creds)] = creds
+        universes = {}
+
+        outer_creds = _auth.get_credentials_from_http(http)
+        if outer_creds is not None:
+            creds_by_id[id(outer_creds)] = outer_creds
+        if self._universe_domain is not None:
+            universes[self._universe_domain] = None
 
         # Skip None: a batch or request that was not built by a Resource has no
         # universe to check against.
-        universes = dict.fromkeys(
-            u
-            for u in (
-                self._universe_domain,
-                *(
-                    getattr(self._requests[i], "_universe_domain", None)
-                    for i in self._order
-                ),
-            )
-            if u is not None
-        )
+        for request_id in self._order:
+            request = self._requests[request_id]
+            request_creds = _auth.get_credentials_from_http(request.http)
+            if request_creds is not None:
+                creds_by_id[id(request_creds)] = request_creds
+            request_universe = getattr(request, "_universe_domain", None)
+            if request_universe is not None:
+                universes[request_universe] = None
         for target_universe in universes:
             for creds in creds_by_id.values():
                 _universe.validate_request_credentials_universe(target_universe, creds)
