@@ -1384,14 +1384,6 @@
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/versionhistory_v1.html)
 
 
-## videointelligence
-* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/videointelligence_v1.html)
-* [v1beta2](http://googleapis.github.io/google-api-python-client/docs/dyn/videointelligence_v1beta2.html)
-* [v1p1beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/videointelligence_v1p1beta1.html)
-* [v1p2beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/videointelligence_v1p2beta1.html)
-* [v1p3beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/videointelligence_v1p3beta1.html)
-
-
 ## vision
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/vision_v1.html)
 * [v1p1beta1](http://googleapis.github.io/google-api-python-client/docs/dyn/vision_v1p1beta1.html)

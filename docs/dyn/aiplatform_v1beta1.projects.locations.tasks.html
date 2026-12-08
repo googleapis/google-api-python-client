@@ -159,10 +159,12 @@ Returns:
   &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the task.
   &quot;nextRunTime&quot;: &quot;A String&quot;, # Output only. Next scheduled firing of a recurring template. Unset once the template is `SCHEDULE_FINISHED`, and for cron-less (event) schedules.
   &quot;parentTaskId&quot;: &quot;A String&quot;, # Optional. If this task is a subtask, the parent task&#x27;s short-form, agent-independent resource name: projects/{project}/locations/{location}/tasks/{task} The short form is used here on purpose (NOT the agent-scoped .../agents/{agent}/tasks/{task}): it stays stable when the parent is reassigned to another agent, so subtasks never need rewriting, and the task tree does not imply agent relationships .
-  &quot;rootTaskId&quot;: &quot;A String&quot;, # Output only. Lineage group key: the root of this task&#x27;s tree, materialized from `parent_task_id` (a root task&#x27;s own short-form name). Same short form, and for the same reason, as `parent_task_id`. One `ListTasks(filter: &quot;root_task_id=&quot;)` returns the whole tree as a flat, paginated collection, instead of a level-by-level walk that costs one round trip per depth. The client reassembles the tree from `parent_task_id`; a page may therefore contain a task whose parent lands on a later page.
+  &quot;rootTaskId&quot;: &quot;A String&quot;, # Output only. Lineage group key: the root of this task&#x27;s tree, materialized from `parent_task_id` (a root task&#x27;s own short-form name). Same short form, and for the same reason, as `parent_task_id`. One `ListTasks(filter: &quot;root_task_id=&quot;)` returns all descendants of the root task at any depth as a flat, paginated collection (excluding the root task itself, matching `parent_task`), instead of a level-by-level walk that costs one round trip per depth. The client reassembles the tree from `parent_task_id`; a page may therefore contain a task whose parent lands on a later page.
   &quot;runCount&quot;: &quot;A String&quot;, # Output only. Runs minted so far by a recurring template, so a client can show progress against `RecurringSchedule.max_run_count`.
   &quot;scheduleState&quot;: &quot;A String&quot;, # Output only. Scheduling lifecycle of a recurring template. Unset unless `spec.schedule.recurring` is set.
   &quot;spec&quot;: { # The centralized specification of a Task: the scoped context it runs in, when it runs, the resource guardrails, and the goal (with verifiers). # Required. The full specification of what to do, how to run it, and how to know it is done.
+    &quot;browserUse&quot;: { # Configuration for browser use. # Optional. Enables the task to utilize a browser-based environment. By setting this field, the client must also specify the server side `environment` field in the `environment_config` so that environment provides the browser capability. Setting this field also provides the agent with enhanced capabilities in navigating such an environment.
+    },
     &quot;budget&quot;: { # Holistic resource caps metered across the entire task. # Optional. Optional holistic budget caps metered across the entire task lifetime.
       &quot;maxToolCalls&quot;: &quot;A String&quot;, # Optional. Maximum total tool calls across the whole task.
       &quot;maxTotalTokens&quot;: &quot;A String&quot;, # Optional. Maximum total model tokens across the whole task: the sum, over the model steps of the task&#x27;s agent and its subagents and over its goal checks, in the task and the tasks below it, of the uncached prompt tokens (cache writes included) and the output tokens (thinking included). Supporting model calls the platform makes around a turn, such as titles, summaries, memory and safety checks, are not counted. Prompt tokens served from the model&#x27;s cache are not counted. A cache miss, such as after the cache expires while the task is idle or after the prompt is compacted, counts the whole prompt again.
@@ -237,6 +239,11 @@ Returns:
                 &quot;text&quot;: { # A text content block.
                   &quot;annotations&quot;: [ # Citation information for model-generated content.
                     { # Citation information for model-generated content.
+                      &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                        &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                        &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                        &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                      },
                       &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                       &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                         &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -297,6 +304,14 @@ Returns:
                   &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                   &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                 },
+              },
+              &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
               },
               &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                 &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -368,6 +383,11 @@ Returns:
                   &quot;text&quot;: { # A text content block.
                     &quot;annotations&quot;: [ # Citation information for model-generated content.
                       { # Citation information for model-generated content.
+                        &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                          &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                          &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                          &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                        },
                         &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                         &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                           &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -429,6 +449,14 @@ Returns:
                     &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                   },
                 },
+                &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                  &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                  &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                  &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                  &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                  &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                  &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                },
                 &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                   &quot;values&quot;: [ # Repeated field of dynamically typed values.
                     # Object with schema name: GenaiValue
@@ -453,6 +481,7 @@ Returns:
     },
     &quot;hitlConfig&quot;: { # Session-level HITL (human-in-the-loop) configuration. Namespaces every HITL knob that a client may set at task creation, so new settings (per-tool overrides, timeout, allowed reviewers) can land without burning more top-level TaskSpec tags. `approval_mode` carries the wire default as its own `APPROVAL_MODE_UNSPECIFIED` enum value, which the server treats as `APPROVAL_MODE_ASK` (standard HITL, always prompt a human). That is also the pre-change behavior for every existing task. # Optional. Immutable. Session-level HITL (human-in-the-loop) configuration for this task. Unset means every HITL knob takes its default; see `HitlConfig` above for the individual field defaults.
       &quot;approvalMode&quot;: &quot;A String&quot;, # Optional. Immutable. How the client wants elicitations on this task approved. Unset (or APPROVAL_MODE_UNSPECIFIED) is treated as APPROVAL_MODE_ASK.
+      &quot;autoApproveAllowedTools&quot;: True or False, # Optional. Immutable. If true, actions matching concrete resources and recipients specified in `spec.scope.allowed_tools` are pre-approved for this subtask without prompting for human confirmation. Actions not covered by concrete resource or recipient rules in `spec.scope.allowed_tools` still follow `approval_mode`. Requires `parent_task_id` and `spec.scope.allowed_tools` to be set.
     },
     &quot;inputs&quot;: [ # Optional. The prompt expressed as Interaction steps (e.g. a ContentStep with the user&#x27;s request). Reuses the Interactions step model so the same content flows into the runtime unchanged. Required for a scheduled or PRIORITY_DEFERRED task, which starts with no caller attached. Otherwise it may be empty: * Unary CreateTask with no inputs creates the task IDLE and dispatches nothing. The task starts when a caller subscribes to it on CreateTaskBidiStream (`subscribe_task`) and sends the first input. * CreateTaskBidiStream `create_task` with no inputs is a connect-only / pre-warm create; the first input is sent later as a client step. Recommended pattern for giving a task files before it runs: 1. CreateTask with empty `inputs`. The task is IDLE; nothing runs yet. 2. ArtifactService.UploadArtifact each file to `/workspace/userdata/`. 3. CreateTaskBidiStream with `subscribe_task`, then send the first input, referring to the files by their `/workspace/userdata/` paths. This dispatches the task with the uploaded files in its workspace.
       { # A step in the interaction.
@@ -507,6 +536,11 @@ Returns:
               &quot;text&quot;: { # A text content block.
                 &quot;annotations&quot;: [ # Citation information for model-generated content.
                   { # Citation information for model-generated content.
+                    &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                      &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                      &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                      &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                    },
                     &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                     &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                       &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -631,6 +665,11 @@ Returns:
               &quot;text&quot;: { # A text content block.
                 &quot;annotations&quot;: [ # Citation information for model-generated content.
                   { # Citation information for model-generated content.
+                    &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                      &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                      &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                      &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                    },
                     &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                     &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                       &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -759,6 +798,11 @@ Returns:
                       &quot;text&quot;: { # A text content block.
                         &quot;annotations&quot;: [ # Citation information for model-generated content.
                           { # Citation information for model-generated content.
+                            &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                              &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                              &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                              &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                            },
                             &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                             &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                               &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -819,6 +863,14 @@ Returns:
                         &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                         &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                       },
+                    },
+                    &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                      &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                      &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                      &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                      &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                      &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                      &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
                     },
                     &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                       &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -907,6 +959,11 @@ Returns:
                       &quot;text&quot;: { # A text content block.
                         &quot;annotations&quot;: [ # Citation information for model-generated content.
                           { # Citation information for model-generated content.
+                            &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                              &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                              &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                              &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                            },
                             &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                             &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                               &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -968,6 +1025,14 @@ Returns:
                         &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                       },
                     },
+                    &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                      &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                      &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                      &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                      &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                      &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                      &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                    },
                     &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                       &quot;values&quot;: [ # Repeated field of dynamically typed values.
                         # Object with schema name: GenaiValue
@@ -995,6 +1060,13 @@ Returns:
             &quot;retrievalType&quot;: &quot;A String&quot;, # The type of retrieval tools.
           },
           &quot;signature&quot;: &quot;A String&quot;, # A signature hash for backend validation.
+          &quot;toolSearchCall&quot;: { # Tool search call step.
+            &quot;arguments&quot;: { # Required. The arguments for tool search.
+              &quot;functionNames&quot;: [ # List of function names to load explicitly.
+                &quot;A String&quot;,
+              ],
+            },
+          },
           &quot;urlContextCall&quot;: { # URL context call step.
             &quot;arguments&quot;: { # The arguments to pass to the URL context. # Required. The arguments to pass to the URL context.
               &quot;urls&quot;: [ # The URLs to fetch.
@@ -1057,6 +1129,11 @@ Returns:
                   &quot;text&quot;: { # A text content block.
                     &quot;annotations&quot;: [ # Citation information for model-generated content.
                       { # Citation information for model-generated content.
+                        &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                          &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                          &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                          &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                        },
                         &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                         &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                           &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -1179,6 +1256,11 @@ Returns:
                 &quot;text&quot;: { # A text content block.
                   &quot;annotations&quot;: [ # Citation information for model-generated content.
                     { # Citation information for model-generated content.
+                      &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                        &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                        &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                        &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                      },
                       &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                       &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                         &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -1239,6 +1321,14 @@ Returns:
                   &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                   &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                 },
+              },
+              &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
               },
               &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                 &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -1333,6 +1423,11 @@ Returns:
                 &quot;text&quot;: { # A text content block.
                   &quot;annotations&quot;: [ # Citation information for model-generated content.
                     { # Citation information for model-generated content.
+                      &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                        &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                        &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                        &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                      },
                       &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                       &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                         &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -1394,6 +1489,14 @@ Returns:
                   &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                 },
               },
+              &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+              },
               &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                 &quot;values&quot;: [ # Repeated field of dynamically typed values.
                   # Object with schema name: GenaiValue
@@ -1412,6 +1515,18 @@ Returns:
             &quot;isError&quot;: True or False, # Whether the retrieval resulted in an error.
           },
           &quot;signature&quot;: &quot;A String&quot;, # A signature hash for backend validation.
+          &quot;toolSearchResult&quot;: { # Tool search result step.
+            &quot;result&quot;: [ # The retrieved function definitions.
+              { # A tool that can be used by the model.
+                &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+              },
+            ],
+          },
           &quot;urlContextResult&quot;: { # URL context result step.
             &quot;isError&quot;: True or False, # Whether the URL context resulted in an error.
             &quot;result&quot;: [ # Required. The results of the URL context.
@@ -1474,6 +1589,11 @@ Returns:
                 &quot;text&quot;: { # A text content block.
                   &quot;annotations&quot;: [ # Citation information for model-generated content.
                     { # Citation information for model-generated content.
+                      &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                        &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                        &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                        &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                      },
                       &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                       &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                         &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -1562,7 +1682,7 @@ Returns:
         },
         &quot;endTime&quot;: &quot;A String&quot;, # Optional. Do not fire after this time.
         &quot;eventSource&quot;: { # An event-driven trigger. # Identifier of a registered event source / webhook subscription whose events fire the task.
-          &quot;eventSource&quot;: &quot;A String&quot;, # Required. Identifier of a registered event source / webhook subscription whose events fire the task.
+          &quot;eventSource&quot;: &quot;A String&quot;, # Optional. Deprecated: the identifier of a legacy webhook subscription. Unused when `channel_monitors` is set.
         },
         &quot;maxRunCount&quot;: &quot;A String&quot;, # Optional. Max total number of firings. Unset means unbounded.
         &quot;overlapPolicy&quot;: &quot;A String&quot;, # Optional. What to do when a firing is due while a prior run is still active.
@@ -1612,7 +1732,7 @@ Returns:
             &quot;value&quot;: &quot;A String&quot;, # Direct string value for plain environment variables.
           },
         },
-        &quot;environmentId&quot;: &quot;A String&quot;, # Optional. The environment ID for the interaction. If specified, the request will update the existing environment instead of creating a new one.
+        &quot;environmentId&quot;: &quot;A String&quot;, # Optional. The environment ID for the interaction. If specified, the request will update the existing environment instead of creating a new one; creation-only fields (`env` and `sources`) cannot be updated when resuming an existing environment.
         &quot;memoryMounts&quot;: [ # Optional. Memory stores mounted into the environment under `/memory/`. When merged with an agent or base environment configuration, non-conflicting mounts are preserved and request mounts take precedence on store ID or dir_name collisions.
           { # A memory store mounted into the environment under `/memory/`.
             &quot;description&quot;: &quot;A String&quot;, # Optional. Per-mount guidance describing when the agent should read or write this memory store.
@@ -1688,14 +1808,15 @@ Returns:
       },
     },
     &quot;subtaskConfig&quot;: { # Configuration and limits for subtasks spawned by this task. # Optional. Configuration and limits for subtasks spawned by this task.
+      &quot;allowBrowserUse&quot;: True or False, # Optional. Whether subtasks of this task may use a browser (set `browser_use`). Unset on a root task means false. Unset on a subtask inherits the parent&#x27;s value, and a subtask can never allow it when its parent does not.
       &quot;maxDepth&quot;: 42, # Optional. The maximum depth of subtask hierarchy allowed under this task. Must be between 0 and 5, inclusive. When unset on a root task, defaults to 5. For a subtask, it is clamped to at most parent.max_depth - 1 (defaulting to parent.max_depth - 1 if unspecified). A value of 0 means this task cannot spawn any subtasks.
     },
     &quot;systemInstruction&quot;: &quot;A String&quot;, # Optional. Optional standing instruction applied across the whole task.
   },
   &quot;status&quot;: &quot;A String&quot;, # Output only. The coarse, durable status of the task.
   &quot;statusDetail&quot;: { # Why a task is in its current status, when the status alone is not enough to act on (today: `SUSPENDED`). Clients MUST treat an unrecognized `StatusReason` as an opaque block. Copied to the DB mirror by name and number, so a field or enum value added here without the matching DB-side addition is silently dropped on write. LINT.IfChange(status_detail) # Output only. Explanation for the current state, when the state alone is not enough to act on (today: `SUSPENDED`). Cleared when the task leaves that state.
-    &quot;detail&quot;: &quot;A String&quot;, # Optional human-readable explanation, so a surface can render something without its own StatusReason -&gt; string table. Not localized; clients needing localization should render from `reason` instead. Not a `google.rpc.Status`: RPC codes do not map onto lifecycle states, and `TaskOutcome.status` already covers terminal failures.
-    &quot;reason&quot;: &quot;A String&quot;, # Machine-readable reason. Clients switch on this to pick a recovery affordance (upsell CTA, admin contact, retry).
+    &quot;detail&quot;: &quot;A String&quot;, # Optional. Human-readable explanation, so a surface can render something without its own StatusReason -&gt; string table. Not localized; clients needing localization should render from `reason` instead. Not a `google.rpc.Status`: RPC codes do not map onto lifecycle states, and `TaskOutcome.status` already covers terminal failures.
+    &quot;reason&quot;: &quot;A String&quot;, # Optional. Machine-readable reason. Clients switch on this to pick a recovery affordance (upsell CTA, admin contact, retry).
   },
   &quot;statusUpdateTime&quot;: &quot;A String&quot;, # Output only. The time the task&#x27;s status was last updated.
   &quot;summary&quot;: &quot;A String&quot;, # Output only. A rolling, system-generated summary of the task&#x27;s progress/result.
@@ -1710,7 +1831,7 @@ Returns:
 
 Args:
   parent: string, Required. The parent to list tasks under. Both forms are accepted and scope the listing differently: * projects/{project}/locations/{location}/agents/{agent} -- tasks assigned to that agent. * projects/{project}/locations/{location} -- all tasks in the location. (required)
-  filter: string, Optional. A filter expression, e.g. &quot;status=WORKING&quot;. Lineage filters pick how much of a task tree to fetch: * &quot;parent_task_id=&quot; -- direct children only (progressive disclosure, one level per call). * &quot;root_task_id=&quot; -- the whole tree in one flat collection. Label filters support filtering by task labels: * &quot;labels.=&quot; -- match tasks with the given label key and value. Multiple label filters can be combined with AND. Multiple values for the same key can be combined with OR, e.g., &quot;labels.foo=bar OR labels.foo=baz&quot;. Status filters restrict the listing to tasks in the given statuses: * &quot;status=&quot; -- e.g. &quot;status=WORKING&quot;. Multiple statuses can be combined with OR, e.g., &quot;status=WORKING OR status=IDLE&quot;. Both page normally via `page_size`/`page_token`, and both are ordered by `order_by` (default &quot;create_time desc&quot;), not by tree shape. A whole-tree page is therefore not a subtree: a child can arrive before its parent, so the client buffers by `parent_task_id` and renders as parents resolve.
+  filter: string, Optional. A filter expression, e.g. &quot;status=WORKING&quot;. Lineage filters pick how much of a task tree to fetch: * &quot;parent_task=&quot; -- direct children only, excluding the parent itself (progressive disclosure, one level per call). * &quot;root_task_id=&quot; -- all descendants at any depth in one flat collection, excluding the root task itself (use `GetTask` for the root). Label filters support filtering by task labels: * &quot;labels.=&quot; -- match tasks with the given label key and value. Multiple label filters can be combined with AND. Multiple values for the same key can be combined with OR, e.g., &quot;labels.foo=bar OR labels.foo=baz&quot;. Status filters restrict the listing to tasks in the given statuses: * &quot;status=&quot; -- e.g. &quot;status=WORKING&quot;. Multiple statuses can be combined with OR, e.g., &quot;status=WORKING OR status=IDLE&quot;. Both page normally via `page_size`/`page_token`, and both are ordered by `order_by` (default &quot;create_time desc&quot;), not by tree shape. A `root_task_id` page is therefore not a subtree: a child can arrive before its parent, so the client buffers by `parent_task_id` and renders as parents resolve.
   orderBy: string, Optional. Sort order, e.g. &quot;create_time desc&quot;. The sortable fields are `create_time` and `update_time`. Defaults to &quot;create_time desc&quot;.
   pageSize: integer, Optional. The maximum number of tasks to return. The service may return fewer. If unspecified (or &lt;= 0), at most 50 are returned. The maximum is 100; larger values are capped to 100.
   pageToken: string, Optional. A page token from a previous ListTasks call.
@@ -1778,10 +1899,12 @@ Returns:
       &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the task.
       &quot;nextRunTime&quot;: &quot;A String&quot;, # Output only. Next scheduled firing of a recurring template. Unset once the template is `SCHEDULE_FINISHED`, and for cron-less (event) schedules.
       &quot;parentTaskId&quot;: &quot;A String&quot;, # Optional. If this task is a subtask, the parent task&#x27;s short-form, agent-independent resource name: projects/{project}/locations/{location}/tasks/{task} The short form is used here on purpose (NOT the agent-scoped .../agents/{agent}/tasks/{task}): it stays stable when the parent is reassigned to another agent, so subtasks never need rewriting, and the task tree does not imply agent relationships .
-      &quot;rootTaskId&quot;: &quot;A String&quot;, # Output only. Lineage group key: the root of this task&#x27;s tree, materialized from `parent_task_id` (a root task&#x27;s own short-form name). Same short form, and for the same reason, as `parent_task_id`. One `ListTasks(filter: &quot;root_task_id=&quot;)` returns the whole tree as a flat, paginated collection, instead of a level-by-level walk that costs one round trip per depth. The client reassembles the tree from `parent_task_id`; a page may therefore contain a task whose parent lands on a later page.
+      &quot;rootTaskId&quot;: &quot;A String&quot;, # Output only. Lineage group key: the root of this task&#x27;s tree, materialized from `parent_task_id` (a root task&#x27;s own short-form name). Same short form, and for the same reason, as `parent_task_id`. One `ListTasks(filter: &quot;root_task_id=&quot;)` returns all descendants of the root task at any depth as a flat, paginated collection (excluding the root task itself, matching `parent_task`), instead of a level-by-level walk that costs one round trip per depth. The client reassembles the tree from `parent_task_id`; a page may therefore contain a task whose parent lands on a later page.
       &quot;runCount&quot;: &quot;A String&quot;, # Output only. Runs minted so far by a recurring template, so a client can show progress against `RecurringSchedule.max_run_count`.
       &quot;scheduleState&quot;: &quot;A String&quot;, # Output only. Scheduling lifecycle of a recurring template. Unset unless `spec.schedule.recurring` is set.
       &quot;spec&quot;: { # The centralized specification of a Task: the scoped context it runs in, when it runs, the resource guardrails, and the goal (with verifiers). # Required. The full specification of what to do, how to run it, and how to know it is done.
+        &quot;browserUse&quot;: { # Configuration for browser use. # Optional. Enables the task to utilize a browser-based environment. By setting this field, the client must also specify the server side `environment` field in the `environment_config` so that environment provides the browser capability. Setting this field also provides the agent with enhanced capabilities in navigating such an environment.
+        },
         &quot;budget&quot;: { # Holistic resource caps metered across the entire task. # Optional. Optional holistic budget caps metered across the entire task lifetime.
           &quot;maxToolCalls&quot;: &quot;A String&quot;, # Optional. Maximum total tool calls across the whole task.
           &quot;maxTotalTokens&quot;: &quot;A String&quot;, # Optional. Maximum total model tokens across the whole task: the sum, over the model steps of the task&#x27;s agent and its subagents and over its goal checks, in the task and the tasks below it, of the uncached prompt tokens (cache writes included) and the output tokens (thinking included). Supporting model calls the platform makes around a turn, such as titles, summaries, memory and safety checks, are not counted. Prompt tokens served from the model&#x27;s cache are not counted. A cache miss, such as after the cache expires while the task is idle or after the prompt is compacted, counts the whole prompt again.
@@ -1856,6 +1979,11 @@ Returns:
                     &quot;text&quot;: { # A text content block.
                       &quot;annotations&quot;: [ # Citation information for model-generated content.
                         { # Citation information for model-generated content.
+                          &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                            &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                            &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                            &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                          },
                           &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                           &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                             &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -1916,6 +2044,14 @@ Returns:
                       &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                       &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                     },
+                  },
+                  &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                    &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                    &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                    &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                    &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                    &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                    &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
                   },
                   &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                     &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -1987,6 +2123,11 @@ Returns:
                       &quot;text&quot;: { # A text content block.
                         &quot;annotations&quot;: [ # Citation information for model-generated content.
                           { # Citation information for model-generated content.
+                            &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                              &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                              &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                              &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                            },
                             &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                             &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                               &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2048,6 +2189,14 @@ Returns:
                         &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                       },
                     },
+                    &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                      &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                      &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                      &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                      &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                      &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                      &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                    },
                     &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                       &quot;values&quot;: [ # Repeated field of dynamically typed values.
                         # Object with schema name: GenaiValue
@@ -2072,6 +2221,7 @@ Returns:
         },
         &quot;hitlConfig&quot;: { # Session-level HITL (human-in-the-loop) configuration. Namespaces every HITL knob that a client may set at task creation, so new settings (per-tool overrides, timeout, allowed reviewers) can land without burning more top-level TaskSpec tags. `approval_mode` carries the wire default as its own `APPROVAL_MODE_UNSPECIFIED` enum value, which the server treats as `APPROVAL_MODE_ASK` (standard HITL, always prompt a human). That is also the pre-change behavior for every existing task. # Optional. Immutable. Session-level HITL (human-in-the-loop) configuration for this task. Unset means every HITL knob takes its default; see `HitlConfig` above for the individual field defaults.
           &quot;approvalMode&quot;: &quot;A String&quot;, # Optional. Immutable. How the client wants elicitations on this task approved. Unset (or APPROVAL_MODE_UNSPECIFIED) is treated as APPROVAL_MODE_ASK.
+          &quot;autoApproveAllowedTools&quot;: True or False, # Optional. Immutable. If true, actions matching concrete resources and recipients specified in `spec.scope.allowed_tools` are pre-approved for this subtask without prompting for human confirmation. Actions not covered by concrete resource or recipient rules in `spec.scope.allowed_tools` still follow `approval_mode`. Requires `parent_task_id` and `spec.scope.allowed_tools` to be set.
         },
         &quot;inputs&quot;: [ # Optional. The prompt expressed as Interaction steps (e.g. a ContentStep with the user&#x27;s request). Reuses the Interactions step model so the same content flows into the runtime unchanged. Required for a scheduled or PRIORITY_DEFERRED task, which starts with no caller attached. Otherwise it may be empty: * Unary CreateTask with no inputs creates the task IDLE and dispatches nothing. The task starts when a caller subscribes to it on CreateTaskBidiStream (`subscribe_task`) and sends the first input. * CreateTaskBidiStream `create_task` with no inputs is a connect-only / pre-warm create; the first input is sent later as a client step. Recommended pattern for giving a task files before it runs: 1. CreateTask with empty `inputs`. The task is IDLE; nothing runs yet. 2. ArtifactService.UploadArtifact each file to `/workspace/userdata/`. 3. CreateTaskBidiStream with `subscribe_task`, then send the first input, referring to the files by their `/workspace/userdata/` paths. This dispatches the task with the uploaded files in its workspace.
           { # A step in the interaction.
@@ -2126,6 +2276,11 @@ Returns:
                   &quot;text&quot;: { # A text content block.
                     &quot;annotations&quot;: [ # Citation information for model-generated content.
                       { # Citation information for model-generated content.
+                        &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                          &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                          &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                          &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                        },
                         &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                         &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                           &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2250,6 +2405,11 @@ Returns:
                   &quot;text&quot;: { # A text content block.
                     &quot;annotations&quot;: [ # Citation information for model-generated content.
                       { # Citation information for model-generated content.
+                        &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                          &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                          &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                          &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                        },
                         &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                         &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                           &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2378,6 +2538,11 @@ Returns:
                           &quot;text&quot;: { # A text content block.
                             &quot;annotations&quot;: [ # Citation information for model-generated content.
                               { # Citation information for model-generated content.
+                                &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                                  &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                                  &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                                  &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                                },
                                 &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                                 &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                                   &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2438,6 +2603,14 @@ Returns:
                             &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                             &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                           },
+                        },
+                        &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                          &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                          &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                          &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                          &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                          &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                          &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
                         },
                         &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                           &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -2526,6 +2699,11 @@ Returns:
                           &quot;text&quot;: { # A text content block.
                             &quot;annotations&quot;: [ # Citation information for model-generated content.
                               { # Citation information for model-generated content.
+                                &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                                  &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                                  &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                                  &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                                },
                                 &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                                 &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                                   &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2587,6 +2765,14 @@ Returns:
                             &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                           },
                         },
+                        &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                          &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                          &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                          &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                          &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                          &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                          &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                        },
                         &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                           &quot;values&quot;: [ # Repeated field of dynamically typed values.
                             # Object with schema name: GenaiValue
@@ -2614,6 +2800,13 @@ Returns:
                 &quot;retrievalType&quot;: &quot;A String&quot;, # The type of retrieval tools.
               },
               &quot;signature&quot;: &quot;A String&quot;, # A signature hash for backend validation.
+              &quot;toolSearchCall&quot;: { # Tool search call step.
+                &quot;arguments&quot;: { # Required. The arguments for tool search.
+                  &quot;functionNames&quot;: [ # List of function names to load explicitly.
+                    &quot;A String&quot;,
+                  ],
+                },
+              },
               &quot;urlContextCall&quot;: { # URL context call step.
                 &quot;arguments&quot;: { # The arguments to pass to the URL context. # Required. The arguments to pass to the URL context.
                   &quot;urls&quot;: [ # The URLs to fetch.
@@ -2676,6 +2869,11 @@ Returns:
                       &quot;text&quot;: { # A text content block.
                         &quot;annotations&quot;: [ # Citation information for model-generated content.
                           { # Citation information for model-generated content.
+                            &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                              &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                              &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                              &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                            },
                             &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                             &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                               &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2798,6 +2996,11 @@ Returns:
                     &quot;text&quot;: { # A text content block.
                       &quot;annotations&quot;: [ # Citation information for model-generated content.
                         { # Citation information for model-generated content.
+                          &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                            &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                            &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                            &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                          },
                           &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                           &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                             &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -2858,6 +3061,14 @@ Returns:
                       &quot;resolution&quot;: &quot;A String&quot;, # The resolution of the media.
                       &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                     },
+                  },
+                  &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                    &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                    &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                    &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                    &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                    &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                    &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
                   },
                   &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                     &quot;values&quot;: [ # Repeated field of dynamically typed values.
@@ -2952,6 +3163,11 @@ Returns:
                     &quot;text&quot;: { # A text content block.
                       &quot;annotations&quot;: [ # Citation information for model-generated content.
                         { # Citation information for model-generated content.
+                          &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                            &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                            &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                            &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                          },
                           &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                           &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                             &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -3013,6 +3229,14 @@ Returns:
                       &quot;uri&quot;: &quot;A String&quot;, # The URI of the video.
                     },
                   },
+                  &quot;functionValue&quot;: { # A tool that can be used by the model. # Represents a function schema (for client-side tool search results).
+                    &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                    &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                    &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                    &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                    &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                    &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                  },
                   &quot;listValue&quot;: { # `ListValue` is a wrapper around a repeated field of values. # Represents a repeated `Value`.
                     &quot;values&quot;: [ # Repeated field of dynamically typed values.
                       # Object with schema name: GenaiValue
@@ -3031,6 +3255,18 @@ Returns:
                 &quot;isError&quot;: True or False, # Whether the retrieval resulted in an error.
               },
               &quot;signature&quot;: &quot;A String&quot;, # A signature hash for backend validation.
+              &quot;toolSearchResult&quot;: { # Tool search result step.
+                &quot;result&quot;: [ # The retrieved function definitions.
+                  { # A tool that can be used by the model.
+                    &quot;behavior&quot;: &quot;A String&quot;, # Specifies the function Behavior.
+                    &quot;deferLoading&quot;: True or False, # If true, the function&#x27;s loading is deferred.
+                    &quot;description&quot;: &quot;A String&quot;, # A description of the function.
+                    &quot;name&quot;: &quot;A String&quot;, # The name of the function.
+                    &quot;parameters&quot;: # Object with schema name: GenaiValue # The JSON Schema for the function&#x27;s parameters. Supports a subset of JSON Schema. `minLength`, `maxLength`, `minProperties`, `maxProperties`, `uniqueItems`, `contains`, `minContains`, and `maxContains` are ignored and not enforced.
+                    &quot;shortDescription&quot;: &quot;A String&quot;, # A brief description of the function, shown to the model as a short summary of functions with `defer_loading` set to true.
+                  },
+                ],
+              },
               &quot;urlContextResult&quot;: { # URL context result step.
                 &quot;isError&quot;: True or False, # Whether the URL context resulted in an error.
                 &quot;result&quot;: [ # Required. The results of the URL context.
@@ -3093,6 +3329,11 @@ Returns:
                     &quot;text&quot;: { # A text content block.
                       &quot;annotations&quot;: [ # Citation information for model-generated content.
                         { # Citation information for model-generated content.
+                          &quot;audioTiming&quot;: { # Compact utterance-level timing pointer linking a finalized speech transcript inside a `TextContent` block back to its archived audio step. # Compact utterance-level timing pointer linking a finalized speech transcript back to its archived audio step.
+                            &quot;endOffset&quot;: &quot;A String&quot;, # End offset in time of the utterance relative to the start of the audio.
+                            &quot;startOffset&quot;: &quot;A String&quot;, # Start offset in time of the utterance relative to the start of the audio.
+                            &quot;stepIndex&quot;: 42, # 0-based index into `Interaction.steps[]` for the archived audio step (`user_input` or `model_output`). `stream_id` is used only on live wire events.
+                          },
                           &quot;endIndex&quot;: 42, # End of the attributed segment, exclusive.
                           &quot;fileCitation&quot;: { # A file citation annotation. # A file citation annotation.
                             &quot;customMetadata&quot;: { # User provided metadata about the retrieved context.
@@ -3181,7 +3422,7 @@ Returns:
             },
             &quot;endTime&quot;: &quot;A String&quot;, # Optional. Do not fire after this time.
             &quot;eventSource&quot;: { # An event-driven trigger. # Identifier of a registered event source / webhook subscription whose events fire the task.
-              &quot;eventSource&quot;: &quot;A String&quot;, # Required. Identifier of a registered event source / webhook subscription whose events fire the task.
+              &quot;eventSource&quot;: &quot;A String&quot;, # Optional. Deprecated: the identifier of a legacy webhook subscription. Unused when `channel_monitors` is set.
             },
             &quot;maxRunCount&quot;: &quot;A String&quot;, # Optional. Max total number of firings. Unset means unbounded.
             &quot;overlapPolicy&quot;: &quot;A String&quot;, # Optional. What to do when a firing is due while a prior run is still active.
@@ -3231,7 +3472,7 @@ Returns:
                 &quot;value&quot;: &quot;A String&quot;, # Direct string value for plain environment variables.
               },
             },
-            &quot;environmentId&quot;: &quot;A String&quot;, # Optional. The environment ID for the interaction. If specified, the request will update the existing environment instead of creating a new one.
+            &quot;environmentId&quot;: &quot;A String&quot;, # Optional. The environment ID for the interaction. If specified, the request will update the existing environment instead of creating a new one; creation-only fields (`env` and `sources`) cannot be updated when resuming an existing environment.
             &quot;memoryMounts&quot;: [ # Optional. Memory stores mounted into the environment under `/memory/`. When merged with an agent or base environment configuration, non-conflicting mounts are preserved and request mounts take precedence on store ID or dir_name collisions.
               { # A memory store mounted into the environment under `/memory/`.
                 &quot;description&quot;: &quot;A String&quot;, # Optional. Per-mount guidance describing when the agent should read or write this memory store.
@@ -3307,14 +3548,15 @@ Returns:
           },
         },
         &quot;subtaskConfig&quot;: { # Configuration and limits for subtasks spawned by this task. # Optional. Configuration and limits for subtasks spawned by this task.
+          &quot;allowBrowserUse&quot;: True or False, # Optional. Whether subtasks of this task may use a browser (set `browser_use`). Unset on a root task means false. Unset on a subtask inherits the parent&#x27;s value, and a subtask can never allow it when its parent does not.
           &quot;maxDepth&quot;: 42, # Optional. The maximum depth of subtask hierarchy allowed under this task. Must be between 0 and 5, inclusive. When unset on a root task, defaults to 5. For a subtask, it is clamped to at most parent.max_depth - 1 (defaulting to parent.max_depth - 1 if unspecified). A value of 0 means this task cannot spawn any subtasks.
         },
         &quot;systemInstruction&quot;: &quot;A String&quot;, # Optional. Optional standing instruction applied across the whole task.
       },
       &quot;status&quot;: &quot;A String&quot;, # Output only. The coarse, durable status of the task.
       &quot;statusDetail&quot;: { # Why a task is in its current status, when the status alone is not enough to act on (today: `SUSPENDED`). Clients MUST treat an unrecognized `StatusReason` as an opaque block. Copied to the DB mirror by name and number, so a field or enum value added here without the matching DB-side addition is silently dropped on write. LINT.IfChange(status_detail) # Output only. Explanation for the current state, when the state alone is not enough to act on (today: `SUSPENDED`). Cleared when the task leaves that state.
-        &quot;detail&quot;: &quot;A String&quot;, # Optional human-readable explanation, so a surface can render something without its own StatusReason -&gt; string table. Not localized; clients needing localization should render from `reason` instead. Not a `google.rpc.Status`: RPC codes do not map onto lifecycle states, and `TaskOutcome.status` already covers terminal failures.
-        &quot;reason&quot;: &quot;A String&quot;, # Machine-readable reason. Clients switch on this to pick a recovery affordance (upsell CTA, admin contact, retry).
+        &quot;detail&quot;: &quot;A String&quot;, # Optional. Human-readable explanation, so a surface can render something without its own StatusReason -&gt; string table. Not localized; clients needing localization should render from `reason` instead. Not a `google.rpc.Status`: RPC codes do not map onto lifecycle states, and `TaskOutcome.status` already covers terminal failures.
+        &quot;reason&quot;: &quot;A String&quot;, # Optional. Machine-readable reason. Clients switch on this to pick a recovery affordance (upsell CTA, admin contact, retry).
       },
       &quot;statusUpdateTime&quot;: &quot;A String&quot;, # Output only. The time the task&#x27;s status was last updated.
       &quot;summary&quot;: &quot;A String&quot;, # Output only. A rolling, system-generated summary of the task&#x27;s progress/result.
