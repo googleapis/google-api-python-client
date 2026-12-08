@@ -173,7 +173,7 @@ Args:
     &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
   },
   &quot;evaluationConfig&quot;: { # The Evalution configuration used for the evaluation run. # Optional. The configuration used for the evaluation. Optional when analysis_configs is provided.
-    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge model calls to be made in a region other than the run location. The service picks the region for each judge model call as follows: 1. If this flag is true and the model is a fully-qualified publisher model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}`), the call is made in `{location}`. 2. If this flag is true and the model is given by ID only, or is chosen by the service (for example, for predefined metrics), the call is made in the model family&#x27;s default location: `global` for Gemini models, or a fixed regional endpoint for supported partner models. 3. Otherwise, the call is made in the run location. Without this flag, the location in a fully-qualified model name is ignored.
+    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge models to be called outside the data residency jurisdiction of the run location (for example, on the `global` endpoint). A jurisdiction is the boundary ML processing is guaranteed to stay in, such as the US for `us-central1`. The service picks where to call each judge model as follows: 1. Fully-qualified model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}` or `projects/{project}/locations/{location}/endpoints/{endpoint}`): called in `{location}`. If `{location}` is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails. 2. Gemini model given by ID, or chosen by the service (for example, for predefined metrics): called in the run location. If the model isn&#x27;t served there, it&#x27;s called on the jurisdiction&#x27;s multi-region endpoint (`us` for `us-*` regions). If it isn&#x27;t served in the jurisdiction either, it&#x27;s called on the `global` endpoint when this flag is true; otherwise the request fails. 3. Partner model given by ID: called in the model&#x27;s default region. If that region is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails.
     &quot;autoraterConfig&quot;: { # The autorater config used for the evaluation run. # Optional. The autorater config for the evaluation run.
       &quot;autoraterModel&quot;: &quot;A String&quot;, # Optional. The fully qualified name of the publisher model or tuned autorater endpoint to use. Publisher model format: `projects/{project}/locations/{location}/publishers/*/models/*` Tuned model endpoint format: `projects/{project}/locations/{location}/endpoints/{endpoint}`
       &quot;generationConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Optional. Configuration options for model generation and outputs.
@@ -2936,6 +2936,11 @@ Args:
                   &quot;evaluationRequest&quot;: &quot;A String&quot;, # Required. The request item that was evaluated. Format: projects/{project}/locations/{location}/evaluationItems/{evaluation_item}
                   &quot;evaluationRequestRevision&quot;: &quot;A String&quot;, # Output only. The EvaluationItemRevision that was evaluated, set when the evaluation run&#x27;s data source is an EvaluationSetRevision. Format: `projects/{project}/locations/{location}/evaluationItems/{evaluation_item}/revisions/{revision}`.
                   &quot;evaluationRun&quot;: &quot;A String&quot;, # Required. The evaluation run that was used to generate the result. Format: projects/{project}/locations/{location}/evaluationRuns/{evaluation_run}
+                  &quot;harborTask&quot;: { # Represents a Harbor task. # Output only. The Harbor task that was run. Set for results of evaluation runs over HARBOR_TASK items.
+                    &quot;dataset&quot;: &quot;A String&quot;, # Required. Harbor dataset name this task belongs to, in `org/name` format without a version, e.g. &quot;my-org/swebench-verified&quot;.
+                    &quot;gcsUri&quot;: &quot;A String&quot;, # The GCS folder containing the Harbor task, e.g. &quot;gs://BUCKET/PATH&quot;.
+                    &quot;task&quot;: &quot;A String&quot;, # Required. The Harbor task name, e.g. &quot;django__django-15098&quot;.
+                  },
                   &quot;metadata&quot;: &quot;&quot;, # Optional. Metadata about the evaluation result.
                   &quot;metric&quot;: &quot;A String&quot;, # Required. The metric that was evaluated.
                   &quot;request&quot;: { # A single evaluation request supporting input for both single-turn model generation and multi-turn agent execution traces. Valid input modes: 1. Inference Mode: `prompt` is set (containing text or AgentData context). 2. Offline Eval Mode: `prompt` is unset, and `candidate_responses` contains `agent_data` (the completed execution trace). Validation Rule: Either `prompt` must be set, OR at least one of the `candidate_responses` must contain `agent_data`. Metrics receive each candidate as an `EvaluationInstance`, whose fields are the names metrics can reference: `prompt` -&gt; `prompt`, the candidate -&gt; `response` (or `agent_eval_data` for `agent_data`), `golden_response` -&gt; `reference`, `rubrics` -&gt; `rubric_groups`, and `prompt.prompt_template_data.values` and `extra_context` -&gt; `other_data`. # Required. The request that was evaluated.
@@ -3526,7 +3531,7 @@ Args:
                                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                               },
-                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                               &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                               },
@@ -3557,7 +3562,7 @@ Args:
                                           &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                           &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                         },
-                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                         &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                           &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                         },
@@ -3707,7 +3712,7 @@ Args:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -3738,7 +3743,7 @@ Args:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -4373,7 +4378,7 @@ Args:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -4404,7 +4409,7 @@ Args:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -4554,7 +4559,7 @@ Args:
                                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                     },
-                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                     },
@@ -4585,7 +4590,7 @@ Args:
                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                               },
-                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                               },
@@ -5219,7 +5224,7 @@ Args:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -5250,7 +5255,7 @@ Args:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -5391,7 +5396,7 @@ Args:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -5422,7 +5427,7 @@ Args:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -5613,7 +5618,7 @@ Args:
                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                     },
-                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                     },
@@ -5644,7 +5649,7 @@ Args:
                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
               },
-              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
               },
@@ -5942,6 +5947,7 @@ Args:
         &quot;geminiAgentConfig&quot;: { # Config for scraping a Gemini Agent (a Vertex AI Agent resource scraped via the Vertex Interactions API). # Optional. Config for scraping a Gemini Agent via the Interactions API. The scraping service creates interactions against the agent and returns the resulting interaction traces for evaluation.
           &quot;geminiAgent&quot;: &quot;A String&quot;, # Required. The resource name of the Gemini Agent. Format: `projects/{project}/locations/{location}/agents/{agent}`. For example: `projects/123/locations/us-central1/agents/my-agent`.
         },
+        &quot;runtimeRevision&quot;: &quot;A String&quot;, # Optional. The resource name of an Agent Engine runtime revision to run the agent on. All session and query calls go to this revision and bypass the traffic configuration of its Agent Engine. Format: projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine}/runtimeRevisions/{runtime_revision} For example: projects/123/locations/us-central1/reasoningEngines/456/runtimeRevisions/7
         &quot;sessionInput&quot;: { # Session input to run an Agent. # Optional. The session input to get agent running results.
           &quot;parameters&quot;: { # Optional. Additional parameters for the session, like app_name, etc. For example, {&quot;app_name&quot;: &quot;my-app&quot;}.
             &quot;a_key&quot;: &quot;A String&quot;,
@@ -6563,8 +6569,8 @@ Args:
         },
         &quot;codingAgent&quot;: { # A coding agent to run against the Harbor dataset. # The coding agent to run.
           &quot;agent&quot;: &quot;A String&quot;, # The coding agent to run, e.g. &quot;antigravity-cli&quot;.
-          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-argon` and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
-          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
+          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
+          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. The model `gemini-4-hydrogen` accepts `LOW`, `MEDIUM`, `HIGH`, and `XHIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
             &quot;audioTimestamp&quot;: True or False, # Optional. If enabled, audio timestamps will be included in the request to the model. This can be useful for synchronizing audio with other modalities in the response.
             &quot;audioTranscriptionConfig&quot;: { # Configuration for speech recognition (transcription). # Optional. Configuration for audio transcription (speech recognition).
               &quot;adaptationPhrases&quot;: [ # Optional. Deprecated: Use `custom_vocabulary` instead. A list of phrases to bias the speech recognition model towards.
@@ -6805,7 +6811,7 @@ Returns:
     &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
   },
   &quot;evaluationConfig&quot;: { # The Evalution configuration used for the evaluation run. # Optional. The configuration used for the evaluation. Optional when analysis_configs is provided.
-    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge model calls to be made in a region other than the run location. The service picks the region for each judge model call as follows: 1. If this flag is true and the model is a fully-qualified publisher model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}`), the call is made in `{location}`. 2. If this flag is true and the model is given by ID only, or is chosen by the service (for example, for predefined metrics), the call is made in the model family&#x27;s default location: `global` for Gemini models, or a fixed regional endpoint for supported partner models. 3. Otherwise, the call is made in the run location. Without this flag, the location in a fully-qualified model name is ignored.
+    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge models to be called outside the data residency jurisdiction of the run location (for example, on the `global` endpoint). A jurisdiction is the boundary ML processing is guaranteed to stay in, such as the US for `us-central1`. The service picks where to call each judge model as follows: 1. Fully-qualified model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}` or `projects/{project}/locations/{location}/endpoints/{endpoint}`): called in `{location}`. If `{location}` is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails. 2. Gemini model given by ID, or chosen by the service (for example, for predefined metrics): called in the run location. If the model isn&#x27;t served there, it&#x27;s called on the jurisdiction&#x27;s multi-region endpoint (`us` for `us-*` regions). If it isn&#x27;t served in the jurisdiction either, it&#x27;s called on the `global` endpoint when this flag is true; otherwise the request fails. 3. Partner model given by ID: called in the model&#x27;s default region. If that region is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails.
     &quot;autoraterConfig&quot;: { # The autorater config used for the evaluation run. # Optional. The autorater config for the evaluation run.
       &quot;autoraterModel&quot;: &quot;A String&quot;, # Optional. The fully qualified name of the publisher model or tuned autorater endpoint to use. Publisher model format: `projects/{project}/locations/{location}/publishers/*/models/*` Tuned model endpoint format: `projects/{project}/locations/{location}/endpoints/{endpoint}`
       &quot;generationConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Optional. Configuration options for model generation and outputs.
@@ -9568,6 +9574,11 @@ Returns:
                   &quot;evaluationRequest&quot;: &quot;A String&quot;, # Required. The request item that was evaluated. Format: projects/{project}/locations/{location}/evaluationItems/{evaluation_item}
                   &quot;evaluationRequestRevision&quot;: &quot;A String&quot;, # Output only. The EvaluationItemRevision that was evaluated, set when the evaluation run&#x27;s data source is an EvaluationSetRevision. Format: `projects/{project}/locations/{location}/evaluationItems/{evaluation_item}/revisions/{revision}`.
                   &quot;evaluationRun&quot;: &quot;A String&quot;, # Required. The evaluation run that was used to generate the result. Format: projects/{project}/locations/{location}/evaluationRuns/{evaluation_run}
+                  &quot;harborTask&quot;: { # Represents a Harbor task. # Output only. The Harbor task that was run. Set for results of evaluation runs over HARBOR_TASK items.
+                    &quot;dataset&quot;: &quot;A String&quot;, # Required. Harbor dataset name this task belongs to, in `org/name` format without a version, e.g. &quot;my-org/swebench-verified&quot;.
+                    &quot;gcsUri&quot;: &quot;A String&quot;, # The GCS folder containing the Harbor task, e.g. &quot;gs://BUCKET/PATH&quot;.
+                    &quot;task&quot;: &quot;A String&quot;, # Required. The Harbor task name, e.g. &quot;django__django-15098&quot;.
+                  },
                   &quot;metadata&quot;: &quot;&quot;, # Optional. Metadata about the evaluation result.
                   &quot;metric&quot;: &quot;A String&quot;, # Required. The metric that was evaluated.
                   &quot;request&quot;: { # A single evaluation request supporting input for both single-turn model generation and multi-turn agent execution traces. Valid input modes: 1. Inference Mode: `prompt` is set (containing text or AgentData context). 2. Offline Eval Mode: `prompt` is unset, and `candidate_responses` contains `agent_data` (the completed execution trace). Validation Rule: Either `prompt` must be set, OR at least one of the `candidate_responses` must contain `agent_data`. Metrics receive each candidate as an `EvaluationInstance`, whose fields are the names metrics can reference: `prompt` -&gt; `prompt`, the candidate -&gt; `response` (or `agent_eval_data` for `agent_data`), `golden_response` -&gt; `reference`, `rubrics` -&gt; `rubric_groups`, and `prompt.prompt_template_data.values` and `extra_context` -&gt; `other_data`. # Required. The request that was evaluated.
@@ -10158,7 +10169,7 @@ Returns:
                                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                               },
-                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                               &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                               },
@@ -10189,7 +10200,7 @@ Returns:
                                           &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                           &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                         },
-                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                         &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                           &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                         },
@@ -10339,7 +10350,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -10370,7 +10381,7 @@ Returns:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -11005,7 +11016,7 @@ Returns:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -11036,7 +11047,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -11186,7 +11197,7 @@ Returns:
                                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                     },
-                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                     },
@@ -11217,7 +11228,7 @@ Returns:
                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                               },
-                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                               },
@@ -11851,7 +11862,7 @@ Returns:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -11882,7 +11893,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -12023,7 +12034,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -12054,7 +12065,7 @@ Returns:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -12245,7 +12256,7 @@ Returns:
                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                     },
-                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                     },
@@ -12276,7 +12287,7 @@ Returns:
                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
               },
-              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
               },
@@ -12574,6 +12585,7 @@ Returns:
         &quot;geminiAgentConfig&quot;: { # Config for scraping a Gemini Agent (a Vertex AI Agent resource scraped via the Vertex Interactions API). # Optional. Config for scraping a Gemini Agent via the Interactions API. The scraping service creates interactions against the agent and returns the resulting interaction traces for evaluation.
           &quot;geminiAgent&quot;: &quot;A String&quot;, # Required. The resource name of the Gemini Agent. Format: `projects/{project}/locations/{location}/agents/{agent}`. For example: `projects/123/locations/us-central1/agents/my-agent`.
         },
+        &quot;runtimeRevision&quot;: &quot;A String&quot;, # Optional. The resource name of an Agent Engine runtime revision to run the agent on. All session and query calls go to this revision and bypass the traffic configuration of its Agent Engine. Format: projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine}/runtimeRevisions/{runtime_revision} For example: projects/123/locations/us-central1/reasoningEngines/456/runtimeRevisions/7
         &quot;sessionInput&quot;: { # Session input to run an Agent. # Optional. The session input to get agent running results.
           &quot;parameters&quot;: { # Optional. Additional parameters for the session, like app_name, etc. For example, {&quot;app_name&quot;: &quot;my-app&quot;}.
             &quot;a_key&quot;: &quot;A String&quot;,
@@ -13195,8 +13207,8 @@ Returns:
         },
         &quot;codingAgent&quot;: { # A coding agent to run against the Harbor dataset. # The coding agent to run.
           &quot;agent&quot;: &quot;A String&quot;, # The coding agent to run, e.g. &quot;antigravity-cli&quot;.
-          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-argon` and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
-          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
+          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
+          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. The model `gemini-4-hydrogen` accepts `LOW`, `MEDIUM`, `HIGH`, and `XHIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
             &quot;audioTimestamp&quot;: True or False, # Optional. If enabled, audio timestamps will be included in the request to the model. This can be useful for synchronizing audio with other modalities in the response.
             &quot;audioTranscriptionConfig&quot;: { # Configuration for speech recognition (transcription). # Optional. Configuration for audio transcription (speech recognition).
               &quot;adaptationPhrases&quot;: [ # Optional. Deprecated: Use `custom_vocabulary` instead. A list of phrases to bias the speech recognition model towards.
@@ -13479,7 +13491,7 @@ Returns:
     &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
   },
   &quot;evaluationConfig&quot;: { # The Evalution configuration used for the evaluation run. # Optional. The configuration used for the evaluation. Optional when analysis_configs is provided.
-    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge model calls to be made in a region other than the run location. The service picks the region for each judge model call as follows: 1. If this flag is true and the model is a fully-qualified publisher model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}`), the call is made in `{location}`. 2. If this flag is true and the model is given by ID only, or is chosen by the service (for example, for predefined metrics), the call is made in the model family&#x27;s default location: `global` for Gemini models, or a fixed regional endpoint for supported partner models. 3. Otherwise, the call is made in the run location. Without this flag, the location in a fully-qualified model name is ignored.
+    &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge models to be called outside the data residency jurisdiction of the run location (for example, on the `global` endpoint). A jurisdiction is the boundary ML processing is guaranteed to stay in, such as the US for `us-central1`. The service picks where to call each judge model as follows: 1. Fully-qualified model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}` or `projects/{project}/locations/{location}/endpoints/{endpoint}`): called in `{location}`. If `{location}` is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails. 2. Gemini model given by ID, or chosen by the service (for example, for predefined metrics): called in the run location. If the model isn&#x27;t served there, it&#x27;s called on the jurisdiction&#x27;s multi-region endpoint (`us` for `us-*` regions). If it isn&#x27;t served in the jurisdiction either, it&#x27;s called on the `global` endpoint when this flag is true; otherwise the request fails. 3. Partner model given by ID: called in the model&#x27;s default region. If that region is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails.
     &quot;autoraterConfig&quot;: { # The autorater config used for the evaluation run. # Optional. The autorater config for the evaluation run.
       &quot;autoraterModel&quot;: &quot;A String&quot;, # Optional. The fully qualified name of the publisher model or tuned autorater endpoint to use. Publisher model format: `projects/{project}/locations/{location}/publishers/*/models/*` Tuned model endpoint format: `projects/{project}/locations/{location}/endpoints/{endpoint}`
       &quot;generationConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Optional. Configuration options for model generation and outputs.
@@ -16242,6 +16254,11 @@ Returns:
                   &quot;evaluationRequest&quot;: &quot;A String&quot;, # Required. The request item that was evaluated. Format: projects/{project}/locations/{location}/evaluationItems/{evaluation_item}
                   &quot;evaluationRequestRevision&quot;: &quot;A String&quot;, # Output only. The EvaluationItemRevision that was evaluated, set when the evaluation run&#x27;s data source is an EvaluationSetRevision. Format: `projects/{project}/locations/{location}/evaluationItems/{evaluation_item}/revisions/{revision}`.
                   &quot;evaluationRun&quot;: &quot;A String&quot;, # Required. The evaluation run that was used to generate the result. Format: projects/{project}/locations/{location}/evaluationRuns/{evaluation_run}
+                  &quot;harborTask&quot;: { # Represents a Harbor task. # Output only. The Harbor task that was run. Set for results of evaluation runs over HARBOR_TASK items.
+                    &quot;dataset&quot;: &quot;A String&quot;, # Required. Harbor dataset name this task belongs to, in `org/name` format without a version, e.g. &quot;my-org/swebench-verified&quot;.
+                    &quot;gcsUri&quot;: &quot;A String&quot;, # The GCS folder containing the Harbor task, e.g. &quot;gs://BUCKET/PATH&quot;.
+                    &quot;task&quot;: &quot;A String&quot;, # Required. The Harbor task name, e.g. &quot;django__django-15098&quot;.
+                  },
                   &quot;metadata&quot;: &quot;&quot;, # Optional. Metadata about the evaluation result.
                   &quot;metric&quot;: &quot;A String&quot;, # Required. The metric that was evaluated.
                   &quot;request&quot;: { # A single evaluation request supporting input for both single-turn model generation and multi-turn agent execution traces. Valid input modes: 1. Inference Mode: `prompt` is set (containing text or AgentData context). 2. Offline Eval Mode: `prompt` is unset, and `candidate_responses` contains `agent_data` (the completed execution trace). Validation Rule: Either `prompt` must be set, OR at least one of the `candidate_responses` must contain `agent_data`. Metrics receive each candidate as an `EvaluationInstance`, whose fields are the names metrics can reference: `prompt` -&gt; `prompt`, the candidate -&gt; `response` (or `agent_eval_data` for `agent_data`), `golden_response` -&gt; `reference`, `rubrics` -&gt; `rubric_groups`, and `prompt.prompt_template_data.values` and `extra_context` -&gt; `other_data`. # Required. The request that was evaluated.
@@ -16832,7 +16849,7 @@ Returns:
                                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                               },
-                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                               &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                               },
@@ -16863,7 +16880,7 @@ Returns:
                                           &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                           &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                         },
-                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                         &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                           &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                         },
@@ -17013,7 +17030,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -17044,7 +17061,7 @@ Returns:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -17679,7 +17696,7 @@ Returns:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -17710,7 +17727,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -17860,7 +17877,7 @@ Returns:
                                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                     },
-                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                     },
@@ -17891,7 +17908,7 @@ Returns:
                                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                               },
-                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                               },
@@ -18525,7 +18542,7 @@ Returns:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -18556,7 +18573,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -18697,7 +18714,7 @@ Returns:
                                         &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                       },
-                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                      &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                       &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                         &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                       },
@@ -18728,7 +18745,7 @@ Returns:
                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                 },
-                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                 &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                 },
@@ -18919,7 +18936,7 @@ Returns:
                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                     },
-                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                     &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                     },
@@ -18950,7 +18967,7 @@ Returns:
                 &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                 &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
               },
-              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+              &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
               &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                 &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
               },
@@ -19248,6 +19265,7 @@ Returns:
         &quot;geminiAgentConfig&quot;: { # Config for scraping a Gemini Agent (a Vertex AI Agent resource scraped via the Vertex Interactions API). # Optional. Config for scraping a Gemini Agent via the Interactions API. The scraping service creates interactions against the agent and returns the resulting interaction traces for evaluation.
           &quot;geminiAgent&quot;: &quot;A String&quot;, # Required. The resource name of the Gemini Agent. Format: `projects/{project}/locations/{location}/agents/{agent}`. For example: `projects/123/locations/us-central1/agents/my-agent`.
         },
+        &quot;runtimeRevision&quot;: &quot;A String&quot;, # Optional. The resource name of an Agent Engine runtime revision to run the agent on. All session and query calls go to this revision and bypass the traffic configuration of its Agent Engine. Format: projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine}/runtimeRevisions/{runtime_revision} For example: projects/123/locations/us-central1/reasoningEngines/456/runtimeRevisions/7
         &quot;sessionInput&quot;: { # Session input to run an Agent. # Optional. The session input to get agent running results.
           &quot;parameters&quot;: { # Optional. Additional parameters for the session, like app_name, etc. For example, {&quot;app_name&quot;: &quot;my-app&quot;}.
             &quot;a_key&quot;: &quot;A String&quot;,
@@ -19869,8 +19887,8 @@ Returns:
         },
         &quot;codingAgent&quot;: { # A coding agent to run against the Harbor dataset. # The coding agent to run.
           &quot;agent&quot;: &quot;A String&quot;, # The coding agent to run, e.g. &quot;antigravity-cli&quot;.
-          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-argon` and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
-          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
+          &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
+          &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. The model `gemini-4-hydrogen` accepts `LOW`, `MEDIUM`, `HIGH`, and `XHIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
             &quot;audioTimestamp&quot;: True or False, # Optional. If enabled, audio timestamps will be included in the request to the model. This can be useful for synchronizing audio with other modalities in the response.
             &quot;audioTranscriptionConfig&quot;: { # Configuration for speech recognition (transcription). # Optional. Configuration for audio transcription (speech recognition).
               &quot;adaptationPhrases&quot;: [ # Optional. Deprecated: Use `custom_vocabulary` instead. A list of phrases to bias the speech recognition model towards.
@@ -20124,7 +20142,7 @@ Returns:
         &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
       },
       &quot;evaluationConfig&quot;: { # The Evalution configuration used for the evaluation run. # Optional. The configuration used for the evaluation. Optional when analysis_configs is provided.
-        &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge model calls to be made in a region other than the run location. The service picks the region for each judge model call as follows: 1. If this flag is true and the model is a fully-qualified publisher model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}`), the call is made in `{location}`. 2. If this flag is true and the model is given by ID only, or is chosen by the service (for example, for predefined metrics), the call is made in the model family&#x27;s default location: `global` for Gemini models, or a fixed regional endpoint for supported partner models. 3. Otherwise, the call is made in the run location. Without this flag, the location in a fully-qualified model name is ignored.
+        &quot;allowCrossRegionModel&quot;: True or False, # Optional. Allows judge models to be called outside the data residency jurisdiction of the run location (for example, on the `global` endpoint). A jurisdiction is the boundary ML processing is guaranteed to stay in, such as the US for `us-central1`. The service picks where to call each judge model as follows: 1. Fully-qualified model name (`projects/{project}/locations/{location}/publishers/{publisher}/models/{model}` or `projects/{project}/locations/{location}/endpoints/{endpoint}`): called in `{location}`. If `{location}` is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails. 2. Gemini model given by ID, or chosen by the service (for example, for predefined metrics): called in the run location. If the model isn&#x27;t served there, it&#x27;s called on the jurisdiction&#x27;s multi-region endpoint (`us` for `us-*` regions). If it isn&#x27;t served in the jurisdiction either, it&#x27;s called on the `global` endpoint when this flag is true; otherwise the request fails. 3. Partner model given by ID: called in the model&#x27;s default region. If that region is outside the run location&#x27;s jurisdiction, this flag must be true or the request fails.
         &quot;autoraterConfig&quot;: { # The autorater config used for the evaluation run. # Optional. The autorater config for the evaluation run.
           &quot;autoraterModel&quot;: &quot;A String&quot;, # Optional. The fully qualified name of the publisher model or tuned autorater endpoint to use. Publisher model format: `projects/{project}/locations/{location}/publishers/*/models/*` Tuned model endpoint format: `projects/{project}/locations/{location}/endpoints/{endpoint}`
           &quot;generationConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Optional. Configuration options for model generation and outputs.
@@ -22887,6 +22905,11 @@ Returns:
                       &quot;evaluationRequest&quot;: &quot;A String&quot;, # Required. The request item that was evaluated. Format: projects/{project}/locations/{location}/evaluationItems/{evaluation_item}
                       &quot;evaluationRequestRevision&quot;: &quot;A String&quot;, # Output only. The EvaluationItemRevision that was evaluated, set when the evaluation run&#x27;s data source is an EvaluationSetRevision. Format: `projects/{project}/locations/{location}/evaluationItems/{evaluation_item}/revisions/{revision}`.
                       &quot;evaluationRun&quot;: &quot;A String&quot;, # Required. The evaluation run that was used to generate the result. Format: projects/{project}/locations/{location}/evaluationRuns/{evaluation_run}
+                      &quot;harborTask&quot;: { # Represents a Harbor task. # Output only. The Harbor task that was run. Set for results of evaluation runs over HARBOR_TASK items.
+                        &quot;dataset&quot;: &quot;A String&quot;, # Required. Harbor dataset name this task belongs to, in `org/name` format without a version, e.g. &quot;my-org/swebench-verified&quot;.
+                        &quot;gcsUri&quot;: &quot;A String&quot;, # The GCS folder containing the Harbor task, e.g. &quot;gs://BUCKET/PATH&quot;.
+                        &quot;task&quot;: &quot;A String&quot;, # Required. The Harbor task name, e.g. &quot;django__django-15098&quot;.
+                      },
                       &quot;metadata&quot;: &quot;&quot;, # Optional. Metadata about the evaluation result.
                       &quot;metric&quot;: &quot;A String&quot;, # Required. The metric that was evaluated.
                       &quot;request&quot;: { # A single evaluation request supporting input for both single-turn model generation and multi-turn agent execution traces. Valid input modes: 1. Inference Mode: `prompt` is set (containing text or AgentData context). 2. Offline Eval Mode: `prompt` is unset, and `candidate_responses` contains `agent_data` (the completed execution trace). Validation Rule: Either `prompt` must be set, OR at least one of the `candidate_responses` must contain `agent_data`. Metrics receive each candidate as an `EvaluationInstance`, whose fields are the names metrics can reference: `prompt` -&gt; `prompt`, the candidate -&gt; `response` (or `agent_eval_data` for `agent_data`), `golden_response` -&gt; `reference`, `rubrics` -&gt; `rubric_groups`, and `prompt.prompt_template_data.values` and `extra_context` -&gt; `other_data`. # Required. The request that was evaluated.
@@ -23477,7 +23500,7 @@ Returns:
                                                     &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                     &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                                   },
-                                                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                                   &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                     &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                                   },
@@ -23508,7 +23531,7 @@ Returns:
                                               &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                               &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                             },
-                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                            &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                             &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                               &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                             },
@@ -23658,7 +23681,7 @@ Returns:
                                             &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                             &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                           },
-                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                           &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                             &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                           },
@@ -23689,7 +23712,7 @@ Returns:
                                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                     },
-                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                     &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                     },
@@ -24324,7 +24347,7 @@ Returns:
                                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                                 },
-                                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                                 &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                                 },
@@ -24355,7 +24378,7 @@ Returns:
                                             &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                             &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                           },
-                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                           &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                             &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                           },
@@ -24505,7 +24528,7 @@ Returns:
                                           &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                           &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                         },
-                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                         &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                           &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                         },
@@ -24536,7 +24559,7 @@ Returns:
                                     &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                     &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                   },
-                                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                   &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                     &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                   },
@@ -25170,7 +25193,7 @@ Returns:
                                                   &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                                   &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                                 },
-                                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                                &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                                 &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                                   &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                                 },
@@ -25201,7 +25224,7 @@ Returns:
                                             &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                             &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                           },
-                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                           &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                             &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                           },
@@ -25342,7 +25365,7 @@ Returns:
                                             &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                                             &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                           },
-                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                          &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                           &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                                             &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                           },
@@ -25373,7 +25396,7 @@ Returns:
                                       &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                                       &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                                     },
-                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                                    &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                                     &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                                       &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                                     },
@@ -25564,7 +25587,7 @@ Returns:
                           &quot;displayName&quot;: &quot;A String&quot;, # Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{&quot;$ref&quot;: &quot;&quot;}`).
                           &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                         },
-                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. Processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                        &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                         &quot;mediaResolution&quot;: { # Media resolution for the input media of a `FunctionResponsePart`. # Optional. Media resolution for the input media.
                           &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                         },
@@ -25595,7 +25618,7 @@ Returns:
                     &quot;displayName&quot;: &quot;A String&quot;, # Optional. The display name of the blob. Used to provide a label or filename to distinguish blobs. This field is only returned in `PromptMessage` for prompt management. It is used in the Gemini calls only when server-side tools (`code_execution`, `google_search`, and `url_context`) are enabled.
                     &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
                   },
-                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. How the model processes this part&#x27;s media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+                  &quot;mediaProcessing&quot;: &quot;A String&quot;, # Optional. The strategy used by the model to process this part&#x27;s media. This field is only meaningful for video parts (`inline_data` or `file_data` with a video MIME type). Non-video parts ignore this field.
                   &quot;mediaResolution&quot;: { # per part media resolution. Media resolution for the input media. # per part media resolution. Media resolution for the input media.
                     &quot;level&quot;: &quot;A String&quot;, # The tokenization quality used for given media.
                   },
@@ -25893,6 +25916,7 @@ Returns:
             &quot;geminiAgentConfig&quot;: { # Config for scraping a Gemini Agent (a Vertex AI Agent resource scraped via the Vertex Interactions API). # Optional. Config for scraping a Gemini Agent via the Interactions API. The scraping service creates interactions against the agent and returns the resulting interaction traces for evaluation.
               &quot;geminiAgent&quot;: &quot;A String&quot;, # Required. The resource name of the Gemini Agent. Format: `projects/{project}/locations/{location}/agents/{agent}`. For example: `projects/123/locations/us-central1/agents/my-agent`.
             },
+            &quot;runtimeRevision&quot;: &quot;A String&quot;, # Optional. The resource name of an Agent Engine runtime revision to run the agent on. All session and query calls go to this revision and bypass the traffic configuration of its Agent Engine. Format: projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine}/runtimeRevisions/{runtime_revision} For example: projects/123/locations/us-central1/reasoningEngines/456/runtimeRevisions/7
             &quot;sessionInput&quot;: { # Session input to run an Agent. # Optional. The session input to get agent running results.
               &quot;parameters&quot;: { # Optional. Additional parameters for the session, like app_name, etc. For example, {&quot;app_name&quot;: &quot;my-app&quot;}.
                 &quot;a_key&quot;: &quot;A String&quot;,
@@ -26514,8 +26538,8 @@ Returns:
             },
             &quot;codingAgent&quot;: { # A coding agent to run against the Harbor dataset. # The coding agent to run.
               &quot;agent&quot;: &quot;A String&quot;, # The coding agent to run, e.g. &quot;antigravity-cli&quot;.
-              &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-argon` and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
-              &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
+              &quot;agentModel&quot;: &quot;A String&quot;, # Required. The Vertex AI model the coding agent calls. Accepts the full Vertex AI model resource name of the form projects/{project}/locations/{location}/publishers/{publisher}/models/{model} The supported models include: * Publisher `google`: `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, and `gemini-3.8-flash`, etc. * Publisher `anthropic`: `claude-opus-5-5` and `claude-sonnet-5-5`. To use a Claude model, enable it in Model Garden for the project of the evaluation run. If the model is not supported, the evaluation run is not created. The error lists the supported models.
+              &quot;agentModelConfig&quot;: { # Configuration for content generation. This message contains all the parameters that control how the model generates content. It allows you to influence the randomness, length, and structure of the output. # Required. Generation settings of the model that the coding agent calls. For a model that does not accept a thinking level, set an empty `agent_model_config`. Only `thinking_config.thinking_level` is supported. The models `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `claude-opus-5-5`, and `claude-sonnet-5-5` accept `LOW`, `MEDIUM`, and `HIGH`. The model `gemini-4-hydrogen` accepts `LOW`, `MEDIUM`, `HIGH`, and `XHIGH`. Set a level that the model accepts, or no level for a model that does not accept a level. Otherwise, the evaluation run is not created. The error lists the levels that the model accepts.
                 &quot;audioTimestamp&quot;: True or False, # Optional. If enabled, audio timestamps will be included in the request to the model. This can be useful for synchronizing audio with other modalities in the response.
                 &quot;audioTranscriptionConfig&quot;: { # Configuration for speech recognition (transcription). # Optional. Configuration for audio transcription (speech recognition).
                   &quot;adaptationPhrases&quot;: [ # Optional. Deprecated: Use `custom_vocabulary` instead. A list of phrases to bias the speech recognition model towards.
