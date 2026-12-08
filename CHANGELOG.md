@@ -1,5 +1,52 @@
 # Changelog
 
+## [2.204.0](https://github.com/googleapis/google-api-python-client/compare/v2.203.0...v2.204.0) (2026-12-08)
+
+
+### Features
+
+* **admob:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/53703c903cbc5ec9186bdf7a7f2acb6ea472853a ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **agentidentity:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/8daae3d71f22faadcc3ff866db40a8c0682465eb ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **aiplatform:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/7c447cfb5ae010a7e4e7c06c88a029a3b0ededda ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **backupdr:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/9743e896732ffe5e93d1750f716fb6d268030d4f ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **batch:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/fb78a331da988b0b83d1f910931ef083e8f844b8 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **beyondcorp:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/fb4d7a7a30ac13df22965a6d3fbf73b14e55f5a3 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **bigqueryreservation:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/fa120a0963e4affc0e8cf618fc9376e35bad9bd6 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **blockchainnodeengine:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/c798bd59e8f1f5d816040fafdc53e14c4e4397aa ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **chat:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/ec6c16dcd7fd99c0c3fab51e3f7b920c8b436e56 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **cloudbilling:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/ac69f82a6a5f19f96f5039bab0ab78c0f4748552 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **composer:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/fe64f38dcd43c6c8aff929292ad467a942ec1bf7 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **compute:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/711f5b39c27525c34af16451471240eae13bf965 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **connectors:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/c50308be48da2aae4127ca8fbc201a00fc69dc13 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **dataplex:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/e7464fc5f252148bd7dbe48012f8bc1a414d9f5c ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **dataproc:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/c87511720219861faebbc5ddc9f8295324cfdec3 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **discoveryengine:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/e01c819549dde3397bd79d7ad2180cb3a94380ac ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **domains:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/1765aa203aa484f5ba5fd0fc45fa8eddfb0553f9 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **firebasecrashlytics:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/5a065c6e589f90793baf541a945e3cd2005d5c9b ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **health:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/2909db792f8eef5528b37bccfa54ad3a2488345a ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **integrations:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/28ff122508adfd39cb2aecb46b3a8a582f9f6a0f ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **mybusinessverifications:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/da76389317a36710215c6db28e3a26ab155f11a8 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **networkmanagement:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/0a80d1f5a024ab33253ee4318eda3b937a07e912 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **networkservices:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/d1ef2918ab4424975166d47d75d11d6f4f86a411 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **notebooks:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/e63d1af37a9f7ec221dcc33bbaf8a83b2f2f29fa ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **recaptchaenterprise:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/489091c38afe3909e23ddcf62353ccce14392b6a ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **securitycenter:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/663f5aa35f00cff0f7aa03f3652b9307686e85d0 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **sheets:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/474f32a2022e6e5c5f06c79f73558b26b939562f ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **spanner:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/c2fee4476ec37957b9216bb5432ffd23b24b3c48 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **travelimpactmodel:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/e2168ed00141af48015928b1ffa4e2667371141f ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **youtube:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/c4ad255cb2adb172b1ff94e176ba750ac3027fb8 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+
+
+### Bug Fixes
+
+* **assuredworkloads:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/68cc6ee219c1b13fba057c0c6d457def87033792 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **datalineage:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/6fd410c7fb6e3a59e0577197bd9a858f1c1c48e5 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **developerconnect:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/76229343711bb58966a6838eae2ccd972d3dbef5 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **gmail:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/144f9a04417424c3121a34c1284cba29d098d003 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **hypercomputecluster:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/3e466daef72c974b07fd9a01472314f74ff67a03 ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* **redis:** Update the api https://togithub.com/googleapis/google-api-python-client/commit/56d900ace4b1213233f0111ea8d364be13567bfe ([2cd27d1](https://github.com/googleapis/google-api-python-client/commit/2cd27d10706b79dbed6e0d280bea0934822b5328))
+* Retrieve the live discovery document from the client's universe domain ([#2862](https://github.com/googleapis/google-api-python-client/issues/2862)) ([9c50dc5](https://github.com/googleapis/google-api-python-client/commit/9c50dc5c752016852b836e5f0805acce37a1ab6f))
+
 ## [2.203.0](https://github.com/googleapis/google-api-python-client/compare/v2.202.0...v2.203.0) (2026-12-02)
 
 
