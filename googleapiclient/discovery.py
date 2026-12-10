@@ -299,7 +299,7 @@ def build(
         # document over the network (raises UniverseMismatchError, or
         # APICoreVersionError when google-api-core < 2.18.0).
         credentials_to_validate = (
-            getattr(http, "credentials", None) if http is not None else credentials
+            _auth.get_credentials_from_http(http) if http is not None else credentials
         )
         _universe.validate_request_credentials_universe(
             universe_domain, credentials_to_validate
@@ -730,7 +730,7 @@ def build_from_document(
                 base = mtls_endpoint
     else:
         # Check google-api-core >= 2.18.0 if credentials' universe != "googleapis.com".
-        http_credentials = getattr(http, "credentials", None)
+        http_credentials = _auth.get_credentials_from_http(http)
         _universe.check_api_core_compatible_with_credentials_universe(http_credentials)
 
     if model is None:
@@ -1274,7 +1274,7 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
                     url = _add_query_parameter(url, "uploadType", "multipart")
 
         logger.debug("URL being requested: %s %s" % (httpMethod, url))
-        return self._requestBuilder(
+        request = self._requestBuilder(
             self._http,
             model.response,
             url,
@@ -1284,6 +1284,9 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
             methodId=methodId,
             resumable=resumable,
         )
+        if isinstance(request, HttpRequest):
+            request._universe_domain = self._universe_domain or DEFAULT_UNIVERSE
+        return request
 
     docs = [methodDesc.get("description", DEFAULT_METHOD_DOC), "\n\n"]
     if len(parameters.argmap) > 0:
@@ -1534,7 +1537,9 @@ class Resource(object):
                 Returns:
                   A BatchHttpRequest object based on the discovery document.
                 """
-                return BatchHttpRequest(callback=callback, batch_uri=batch_uri)
+                batch = BatchHttpRequest(callback=callback, batch_uri=batch_uri)
+                batch._universe_domain = self._universe_domain or DEFAULT_UNIVERSE
+                return batch
 
             self._set_dynamic_attr("new_batch_http_request", new_batch_http_request)
 
@@ -1634,19 +1639,16 @@ class Resource(object):
 
         Raises:
             UniverseMismatchError: If the configured universe domain is not valid.
+            APICoreVersionError: If google-api-core < 2.18.0 and the credentials
+                belong to a non-default universe.
         """
-        credentials = getattr(self._http, "credentials", None)
-
-        self._credentials_validated = (
-            (
-                self._credentials_validated
-                or _universe.api_core_universe.compare_domains(
-                    self._universe_domain, credentials
-                )
+        if not self._credentials_validated:
+            credentials = _auth.get_credentials_from_http(self._http)
+            _universe.validate_request_credentials_universe(
+                self._universe_domain,
+                credentials,
             )
-            if _universe.HAS_UNIVERSE
-            else True
-        )
+            self._credentials_validated = True
         return self._credentials_validated
 
 

@@ -14,13 +14,14 @@
 
 """Universe domain compatibility helpers.
 
-Prefers ``google.api_core.universe.resolve_client_universe`` when available
-(>= 2.45.0) and falls back to a local copy for older ``google-api-core``
-releases.
+Prefers ``google.api_core.universe`` helpers when available (>= 2.45.0) and
+falls back to local copies for older ``google-api-core`` releases.
 """
 
 import collections.abc
 import os
+import re
+import urllib.parse
 
 from google.api_core import client_options as client_options_lib
 from google.auth import credentials as google_auth_credentials
@@ -101,6 +102,46 @@ except ImportError:
         )
 
 
+try:
+    from google.api_core.universe import is_googleapis_host
+except ImportError:
+    # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
+    # google.api_core.universe.is_googleapis_host once minimum allowed
+    # google-api-core version exceeds 2.46.0.
+    _GOOGLEAPIS_HOST_PATTERN = re.compile(
+        rf"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*{re.escape(DEFAULT_UNIVERSE)}$",
+        re.IGNORECASE,
+    )
+
+    def is_googleapis_host(url):
+        """Return True if an HTTP(S) URL targets ``googleapis.com`` or a subdomain."""
+        if (
+            not isinstance(url, str)
+            or not url
+            or "#" in url
+            or "\\" in url
+            or not url.isprintable()
+            or any(ch.isspace() for ch in url)
+        ):
+            return False
+        try:
+            parsed = urllib.parse.urlsplit(url)
+            # Accessing .port validates the port number (raises ValueError if invalid).
+            _ = parsed.port
+        except ValueError:
+            return False
+        if parsed.scheme not in ("http", "https") or not url[
+            len(parsed.scheme) :
+        ].startswith("://"):
+            return False
+        if "@" in parsed.netloc:
+            return False
+        host = (parsed.hostname or "").removesuffix(".")
+        return bool(
+            host and host.isascii() and _GOOGLEAPIS_HOST_PATTERN.fullmatch(host)
+        )
+
+
 def check_api_core_compatible_with_credentials_universe(credentials):
     """Raise APICoreVersionError if credentials require universe support."""
     if not HAS_UNIVERSE:
@@ -116,6 +157,15 @@ def validate_request_credentials_universe(client_universe, credentials):
     skips uncached Compute Engine credentials to avoid metadata server calls
     during offline client initialization), this validates uncached Compute
     Engine credentials as well before the outbound request is sent.
+
+    Args:
+        client_universe: The universe domain the request targets.
+        credentials: The credentials to check, or ``None`` if none are set.
+
+    Raises:
+        UniverseMismatchError: If the credentials belong to another universe.
+        APICoreVersionError: If google-api-core < 2.18.0 and the credentials
+            belong to a non-default universe.
     """
     if not HAS_UNIVERSE:
         # Without google.api_core.universe (< 2.18.0), the client can only

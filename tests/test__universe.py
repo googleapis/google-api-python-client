@@ -77,6 +77,41 @@ def _load_universe_module_without_universe():
     return module
 
 
+_VALID_GOOGLEAPIS_HOSTS = (
+    "https://www.googleapis.com/batch",
+    "https://www.googleapis.com/batch/zoo/v1",
+    "https://storage.googleapis.com/batch/storage/v1",
+    "https://googleapis.com/batch",
+    "http://www.googleapis.com/batch",
+    "https://a-b.sub.googleapis.com:443/batch",
+    "HTTPS://WWW.GOOGLEAPIS.COM/batch",
+    "https://www.googleapis.com./batch",
+)
+_INVALID_GOOGLEAPIS_HOSTS = (
+    "https://www.foo.com/batch",
+    "https://notgoogleapis.com/batch",
+    "https://www.googleapis.com@evil.com/batch",
+    "https://www.googleapis.com\\@evil.com/batch",
+    "https://www.googleapis.com\\batch",
+    "https://www.googleapis.com/batch#frag",
+    "https://www.googleapis.com:99999/batch",
+    "ftp://www.googleapis.com/batch",
+    "https:www.googleapis.com/batch",
+    "https://www.googleapis.com /batch",
+    "https://www.googleapis.com/\x00batch",
+    "https://www.googleapi\u017f.com/batch",
+    "https://-a.googleapis.com/batch",
+    "https://a-.googleapis.com/batch",
+    "https://www.googleapis.com../batch",
+    "",
+    None,
+)
+_IS_GOOGLEAPIS_HOST_CASES = [
+    *((url, True) for url in _VALID_GOOGLEAPIS_HOSTS),
+    *((url, False) for url in _INVALID_GOOGLEAPIS_HOSTS),
+]
+
+
 @unittest.skipUnless(HAS_UNIVERSE, "google-api-core >= 2.18.0 is required")
 class UniverseHelpersTest(unittest.TestCase):
     FAKE_UNIVERSE = "foo.com"
@@ -97,6 +132,15 @@ class UniverseHelpersTest(unittest.TestCase):
             self.assertIs(
                 _universe.resolve_client_universe, universe.resolve_client_universe
             )
+        if hasattr(universe, "is_googleapis_host"):
+            self.assertIs(_universe.is_googleapis_host, universe.is_googleapis_host)
+
+    @parameterized.expand(_IS_GOOGLEAPIS_HOST_CASES)
+    def test_is_googleapis_host(self, url, expected):
+        """Test only the local fallback; upstream api-core tests its own helper."""
+        self.assertIs(
+            self.fallback_universe.is_googleapis_host(url), expected, msg=repr(url)
+        )
 
     @parameterized.expand(
         [
@@ -319,6 +363,12 @@ class UniverseHelpersWithoutUniverseSupportTest(unittest.TestCase):
             self.legacy_universe.validate_request_credentials_universe(
                 None, _make_credentials(self.FAKE_UNIVERSE)
             )
+
+    @parameterized.expand(_IS_GOOGLEAPIS_HOST_CASES)
+    def test_is_googleapis_host_without_universe_support(self, url, expected):
+        self.assertIs(
+            self.legacy_universe.is_googleapis_host(url), expected, msg=repr(url)
+        )
 
 
 if __name__ == "__main__":
