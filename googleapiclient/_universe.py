@@ -107,7 +107,7 @@ try:
 except ImportError:
     # TODO(https://github.com/googleapis/google-cloud-python/issues/19297): Replace with
     # google.api_core.universe.is_googleapis_host once minimum allowed
-    # google-api-core version exceeds 2.44.0.
+    # google-api-core version exceeds 2.46.0.
     _GOOGLEAPIS_HOST_PATTERN = re.compile(
         rf"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*{re.escape(DEFAULT_UNIVERSE)}$",
         re.IGNORECASE,
