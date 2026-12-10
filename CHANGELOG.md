@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.204.1](https://github.com/googleapis/google-api-python-client/compare/v2.204.0...v2.204.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* Validate universes for custom http transports ([#2864](https://github.com/googleapis/google-api-python-client/issues/2864)) ([e2364b9](https://github.com/googleapis/google-api-python-client/commit/e2364b935067f79a27c4973f23ed45be43b96a1e))
+
 ## [2.204.0](https://github.com/googleapis/google-api-python-client/compare/v2.203.0...v2.204.0) (2026-12-08)
 
 
