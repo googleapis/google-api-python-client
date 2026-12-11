@@ -179,6 +179,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   includeAllScopes: boolean, Indicates whether every visible scope for each scope type (zone, region,
 global) should be included in the response. For new resource types added
 after this field, the flag has no effect as new resource types will always
@@ -200,8 +203,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -294,6 +303,7 @@ Returns:
           &quot;metadata&quot;: { # Metadata of the service attachment.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
+          &quot;mode&quot;: &quot;A String&quot;, # Optional. The connection mode of the service attachment.
           &quot;name&quot;: &quot;A String&quot;, # Name of the resource. Provided by the client when the resource is created.
               # The name must be 1-63 characters long, and comply withRFC1035.
               # Specifically, the name must be 1-63 characters long and match the regular
@@ -309,17 +319,18 @@ Returns:
           ],
           &quot;producerForwardingRule&quot;: &quot;A String&quot;, # The URL of a forwarding rule with loadBalancingScheme INTERNAL* that is
               # serving the endpoint identified by this service attachment.
-          &quot;propagatedConnectionLimit&quot;: 42, # The number of consumer spokes that connected Private Service Connect
-              # endpoints can be propagated to through Network Connectivity Center. This
-              # limit lets the service producer limit how many propagated Private Service
-              # Connect connections can be established to this service attachment from a
-              # single consumer.
+          &quot;propagatedConnectionLimit&quot;: 42, # The maximum number of propagated Private Service Connect connections that
+              # can be established to this service attachment from the following resources:
               #
-              # If the connection preference of the service attachment is ACCEPT_MANUAL,
-              # the limit applies to each project or network that is listed in the consumer
-              # accept list. If the connection preference of the service attachment is
-              # ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-              # connected endpoint.
+              #
+              #
+              #     - If the connection preference is ACCEPT_MANUAL, the limit
+              #     applies to each project, network, or endpoint that is listed in the
+              #     consumer accept list.
+              #     - If the connection preference is ACCEPT_AUTOMATIC, the
+              #     limit applies to each project that contains a connected endpoint.
+              #
+              #
               #
               # If unspecified, the default propagated connection limit is 250.
           &quot;pscServiceAttachmentId&quot;: { # Output only. [Output Only] An 128-bit global unique ID of the PSC service attachment.
@@ -496,6 +507,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -642,6 +659,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -829,6 +849,7 @@ Returns:
   &quot;metadata&quot;: { # Metadata of the service attachment.
     &quot;a_key&quot;: &quot;A String&quot;,
   },
+  &quot;mode&quot;: &quot;A String&quot;, # Optional. The connection mode of the service attachment.
   &quot;name&quot;: &quot;A String&quot;, # Name of the resource. Provided by the client when the resource is created.
       # The name must be 1-63 characters long, and comply withRFC1035.
       # Specifically, the name must be 1-63 characters long and match the regular
@@ -844,17 +865,18 @@ Returns:
   ],
   &quot;producerForwardingRule&quot;: &quot;A String&quot;, # The URL of a forwarding rule with loadBalancingScheme INTERNAL* that is
       # serving the endpoint identified by this service attachment.
-  &quot;propagatedConnectionLimit&quot;: 42, # The number of consumer spokes that connected Private Service Connect
-      # endpoints can be propagated to through Network Connectivity Center. This
-      # limit lets the service producer limit how many propagated Private Service
-      # Connect connections can be established to this service attachment from a
-      # single consumer.
+  &quot;propagatedConnectionLimit&quot;: 42, # The maximum number of propagated Private Service Connect connections that
+      # can be established to this service attachment from the following resources:
       #
-      # If the connection preference of the service attachment is ACCEPT_MANUAL,
-      # the limit applies to each project or network that is listed in the consumer
-      # accept list. If the connection preference of the service attachment is
-      # ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-      # connected endpoint.
+      #
+      #
+      #     - If the connection preference is ACCEPT_MANUAL, the limit
+      #     applies to each project, network, or endpoint that is listed in the
+      #     consumer accept list.
+      #     - If the connection preference is ACCEPT_AUTOMATIC, the
+      #     limit applies to each project that contains a connected endpoint.
+      #
+      #
       #
       # If unspecified, the default propagated connection limit is 250.
   &quot;pscServiceAttachmentId&quot;: { # Output only. [Output Only] An 128-bit global unique ID of the PSC service attachment.
@@ -1339,6 +1361,7 @@ Args:
   &quot;metadata&quot;: { # Metadata of the service attachment.
     &quot;a_key&quot;: &quot;A String&quot;,
   },
+  &quot;mode&quot;: &quot;A String&quot;, # Optional. The connection mode of the service attachment.
   &quot;name&quot;: &quot;A String&quot;, # Name of the resource. Provided by the client when the resource is created.
       # The name must be 1-63 characters long, and comply withRFC1035.
       # Specifically, the name must be 1-63 characters long and match the regular
@@ -1354,17 +1377,18 @@ Args:
   ],
   &quot;producerForwardingRule&quot;: &quot;A String&quot;, # The URL of a forwarding rule with loadBalancingScheme INTERNAL* that is
       # serving the endpoint identified by this service attachment.
-  &quot;propagatedConnectionLimit&quot;: 42, # The number of consumer spokes that connected Private Service Connect
-      # endpoints can be propagated to through Network Connectivity Center. This
-      # limit lets the service producer limit how many propagated Private Service
-      # Connect connections can be established to this service attachment from a
-      # single consumer.
+  &quot;propagatedConnectionLimit&quot;: 42, # The maximum number of propagated Private Service Connect connections that
+      # can be established to this service attachment from the following resources:
       # 
-      # If the connection preference of the service attachment is ACCEPT_MANUAL,
-      # the limit applies to each project or network that is listed in the consumer
-      # accept list. If the connection preference of the service attachment is
-      # ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-      # connected endpoint.
+      # 
+      # 
+      #     - If the connection preference is ACCEPT_MANUAL, the limit
+      #     applies to each project, network, or endpoint that is listed in the
+      #     consumer accept list.
+      #     - If the connection preference is ACCEPT_AUTOMATIC, the
+      #     limit applies to each project that contains a connected endpoint.
+      # 
+      # 
       # 
       # If unspecified, the default propagated connection limit is 250.
   &quot;pscServiceAttachmentId&quot;: { # Output only. [Output Only] An 128-bit global unique ID of the PSC service attachment.
@@ -1448,6 +1472,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -1594,6 +1624,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -1755,6 +1788,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -1769,8 +1805,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -1859,6 +1901,7 @@ Returns:
       &quot;metadata&quot;: { # Metadata of the service attachment.
         &quot;a_key&quot;: &quot;A String&quot;,
       },
+      &quot;mode&quot;: &quot;A String&quot;, # Optional. The connection mode of the service attachment.
       &quot;name&quot;: &quot;A String&quot;, # Name of the resource. Provided by the client when the resource is created.
           # The name must be 1-63 characters long, and comply withRFC1035.
           # Specifically, the name must be 1-63 characters long and match the regular
@@ -1874,17 +1917,18 @@ Returns:
       ],
       &quot;producerForwardingRule&quot;: &quot;A String&quot;, # The URL of a forwarding rule with loadBalancingScheme INTERNAL* that is
           # serving the endpoint identified by this service attachment.
-      &quot;propagatedConnectionLimit&quot;: 42, # The number of consumer spokes that connected Private Service Connect
-          # endpoints can be propagated to through Network Connectivity Center. This
-          # limit lets the service producer limit how many propagated Private Service
-          # Connect connections can be established to this service attachment from a
-          # single consumer.
+      &quot;propagatedConnectionLimit&quot;: 42, # The maximum number of propagated Private Service Connect connections that
+          # can be established to this service attachment from the following resources:
           #
-          # If the connection preference of the service attachment is ACCEPT_MANUAL,
-          # the limit applies to each project or network that is listed in the consumer
-          # accept list. If the connection preference of the service attachment is
-          # ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-          # connected endpoint.
+          #
+          #
+          #     - If the connection preference is ACCEPT_MANUAL, the limit
+          #     applies to each project, network, or endpoint that is listed in the
+          #     consumer accept list.
+          #     - If the connection preference is ACCEPT_AUTOMATIC, the
+          #     limit applies to each project that contains a connected endpoint.
+          #
+          #
           #
           # If unspecified, the default propagated connection limit is 250.
       &quot;pscServiceAttachmentId&quot;: { # Output only. [Output Only] An 128-bit global unique ID of the PSC service attachment.
@@ -2052,6 +2096,7 @@ RFC1035 resource name or be a string form on an unsigned long number. (required)
   &quot;metadata&quot;: { # Metadata of the service attachment.
     &quot;a_key&quot;: &quot;A String&quot;,
   },
+  &quot;mode&quot;: &quot;A String&quot;, # Optional. The connection mode of the service attachment.
   &quot;name&quot;: &quot;A String&quot;, # Name of the resource. Provided by the client when the resource is created.
       # The name must be 1-63 characters long, and comply withRFC1035.
       # Specifically, the name must be 1-63 characters long and match the regular
@@ -2067,17 +2112,18 @@ RFC1035 resource name or be a string form on an unsigned long number. (required)
   ],
   &quot;producerForwardingRule&quot;: &quot;A String&quot;, # The URL of a forwarding rule with loadBalancingScheme INTERNAL* that is
       # serving the endpoint identified by this service attachment.
-  &quot;propagatedConnectionLimit&quot;: 42, # The number of consumer spokes that connected Private Service Connect
-      # endpoints can be propagated to through Network Connectivity Center. This
-      # limit lets the service producer limit how many propagated Private Service
-      # Connect connections can be established to this service attachment from a
-      # single consumer.
+  &quot;propagatedConnectionLimit&quot;: 42, # The maximum number of propagated Private Service Connect connections that
+      # can be established to this service attachment from the following resources:
       # 
-      # If the connection preference of the service attachment is ACCEPT_MANUAL,
-      # the limit applies to each project or network that is listed in the consumer
-      # accept list. If the connection preference of the service attachment is
-      # ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-      # connected endpoint.
+      # 
+      # 
+      #     - If the connection preference is ACCEPT_MANUAL, the limit
+      #     applies to each project, network, or endpoint that is listed in the
+      #     consumer accept list.
+      #     - If the connection preference is ACCEPT_AUTOMATIC, the
+      #     limit applies to each project that contains a connected endpoint.
+      # 
+      # 
       # 
       # If unspecified, the default propagated connection limit is 250.
   &quot;pscServiceAttachmentId&quot;: { # Output only. [Output Only] An 128-bit global unique ID of the PSC service attachment.
@@ -2161,6 +2207,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -2307,6 +2359,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.

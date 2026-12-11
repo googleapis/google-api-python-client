@@ -170,6 +170,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   includeAllScopes: boolean, Indicates whether every visible scope for each scope type (zone, region,
 global) should be included in the response. For new resource types added
 after this field, the flag has no effect as new resource types will always
@@ -191,8 +194,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -254,6 +263,12 @@ Returns:
               &quot;stackType&quot;: &quot;A String&quot;, # Determine which IP addresses to automatically create. Field and option
                   # naming consistent with NetworkInterface configuration on Instances.
             },
+          },
+          &quot;params&quot;: { # Additional HA Controller params. # Input only. Additional parameters passed with the request, but not persisted as part
+              # of the resource. Both `params: null` and `params: {}` are treated
+              # identically as a no-op.
+            &quot;migrateDisksToRegional&quot;: True or False, # Specifies whether to automatically migrate all disks of an instance from
+                # zonal to regional before attempting to create the HaController.
           },
           &quot;region&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the region where the resource resides.
               # You must specify this field as part of the HTTP request URL.
@@ -617,6 +632,35 @@ Returns:
               # Value: ZoneConfiguration
             &quot;a_key&quot;: { # Config for a zone that the HaController may use for running the VM
                 # instance.
+              &quot;instanceNetworkInterfaces&quot;: { # Optional. The network interface configuration of a VM instance in this zone,
+                  # keyed by the name of the network interface. A VM network interface
+                  # uses the nicN naming format, where N is a
+                  # value between 0 and 7. The default interface
+                  # is nic0. Use this field to choose the internal IP
+                  # addresses of the VM instance in this zone instead of letting Compute
+                  # Engine assign them automatically.
+                  #
+                  #
+                  #       - Each key must be a name of a network interface that exists on
+                  #       the VM instance. Otherwise, the request fails.
+                  #       - Network interfaces that are omitted are assigned an ephemeral
+                  #       internal IP address.
+                  #       - Every zone must configure the same network interfaces and the
+                  #       same IP address families.
+                  #       - For the zone that currently holds the VM instance, this field
+                  #       is populated automatically, and any addresses you specify must
+                  #       match the instance&#x27;s current addresses.
+                  #       - Only internal IP addresses are supported, and this field can
+                  #       only be set when the HA Controller is created.
+                &quot;a_key&quot;: { # The network interface configuration of the VM instance.
+                  &quot;ipv6Address&quot;: &quot;A String&quot;, # Optional. Optional IPv6 address to assign to the instance&#x27;s network interface.
+                      # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+                      # network interface stack type.
+                  &quot;networkIP&quot;: &quot;A String&quot;, # Optional. Optional IPv4 address to assign to the instance&#x27;s network interface.
+                      # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+                      # network interface stack type.
+                },
+              },
               &quot;nodeAffinities&quot;: [ # A set of node affinity configurations. Refer toConfiguring node
                   # affinity for more information.
                   # Overrides reservationAffinity.
@@ -637,8 +681,8 @@ Returns:
                 &quot;consumeReservationType&quot;: &quot;A String&quot;, # Specifies the type of reservation from which this instance can consume
                     # resources: ANY_RESERVATION (default),SPECIFIC_RESERVATION, or NO_RESERVATION. See
                     # Consuming reserved instances for examples.
-                &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifygoogleapis.com/reservation-name as the key and specify
-                    # the name of your reservation as its value.
+                &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifycompute.googleapis.com/reservation-name as the key and
+                    # specify the name of your reservation as its value.
                 &quot;values&quot;: [ # Corresponds to the label values of a reservation resource. This can be
                     # either a name to a reservation in the same project or
                     # &quot;projects/different-project/reservations/some-reservation-name&quot; to
@@ -792,6 +836,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -938,6 +988,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -1094,6 +1147,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -1240,6 +1299,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -1395,6 +1457,12 @@ Returns:
           # naming consistent with NetworkInterface configuration on Instances.
     },
   },
+  &quot;params&quot;: { # Additional HA Controller params. # Input only. Additional parameters passed with the request, but not persisted as part
+      # of the resource. Both `params: null` and `params: {}` are treated
+      # identically as a no-op.
+    &quot;migrateDisksToRegional&quot;: True or False, # Specifies whether to automatically migrate all disks of an instance from
+        # zonal to regional before attempting to create the HaController.
+  },
   &quot;region&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the region where the resource resides.
       # You must specify this field as part of the HTTP request URL.
       # It is not settable as a field in the request body.
@@ -1757,6 +1825,35 @@ Returns:
       # Value: ZoneConfiguration
     &quot;a_key&quot;: { # Config for a zone that the HaController may use for running the VM
         # instance.
+      &quot;instanceNetworkInterfaces&quot;: { # Optional. The network interface configuration of a VM instance in this zone,
+          # keyed by the name of the network interface. A VM network interface
+          # uses the nicN naming format, where N is a
+          # value between 0 and 7. The default interface
+          # is nic0. Use this field to choose the internal IP
+          # addresses of the VM instance in this zone instead of letting Compute
+          # Engine assign them automatically.
+          #
+          #
+          #       - Each key must be a name of a network interface that exists on
+          #       the VM instance. Otherwise, the request fails.
+          #       - Network interfaces that are omitted are assigned an ephemeral
+          #       internal IP address.
+          #       - Every zone must configure the same network interfaces and the
+          #       same IP address families.
+          #       - For the zone that currently holds the VM instance, this field
+          #       is populated automatically, and any addresses you specify must
+          #       match the instance&#x27;s current addresses.
+          #       - Only internal IP addresses are supported, and this field can
+          #       only be set when the HA Controller is created.
+        &quot;a_key&quot;: { # The network interface configuration of the VM instance.
+          &quot;ipv6Address&quot;: &quot;A String&quot;, # Optional. Optional IPv6 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+          &quot;networkIP&quot;: &quot;A String&quot;, # Optional. Optional IPv4 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+        },
+      },
       &quot;nodeAffinities&quot;: [ # A set of node affinity configurations. Refer toConfiguring node
           # affinity for more information.
           # Overrides reservationAffinity.
@@ -1777,8 +1874,8 @@ Returns:
         &quot;consumeReservationType&quot;: &quot;A String&quot;, # Specifies the type of reservation from which this instance can consume
             # resources: ANY_RESERVATION (default),SPECIFIC_RESERVATION, or NO_RESERVATION. See
             # Consuming reserved instances for examples.
-        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifygoogleapis.com/reservation-name as the key and specify
-            # the name of your reservation as its value.
+        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifycompute.googleapis.com/reservation-name as the key and
+            # specify the name of your reservation as its value.
         &quot;values&quot;: [ # Corresponds to the label values of a reservation resource. This can be
             # either a name to a reservation in the same project or
             # &quot;projects/different-project/reservations/some-reservation-name&quot; to
@@ -1845,6 +1942,12 @@ Args:
           # naming consistent with NetworkInterface configuration on Instances.
     },
   },
+  &quot;params&quot;: { # Additional HA Controller params. # Input only. Additional parameters passed with the request, but not persisted as part
+      # of the resource. Both `params: null` and `params: {}` are treated
+      # identically as a no-op.
+    &quot;migrateDisksToRegional&quot;: True or False, # Specifies whether to automatically migrate all disks of an instance from
+        # zonal to regional before attempting to create the HaController.
+  },
   &quot;region&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the region where the resource resides.
       # You must specify this field as part of the HTTP request URL.
       # It is not settable as a field in the request body.
@@ -2207,6 +2310,35 @@ Args:
       # Value: ZoneConfiguration
     &quot;a_key&quot;: { # Config for a zone that the HaController may use for running the VM
         # instance.
+      &quot;instanceNetworkInterfaces&quot;: { # Optional. The network interface configuration of a VM instance in this zone,
+          # keyed by the name of the network interface. A VM network interface
+          # uses the nicN naming format, where N is a
+          # value between 0 and 7. The default interface
+          # is nic0. Use this field to choose the internal IP
+          # addresses of the VM instance in this zone instead of letting Compute
+          # Engine assign them automatically.
+          #
+          #
+          #       - Each key must be a name of a network interface that exists on
+          #       the VM instance. Otherwise, the request fails.
+          #       - Network interfaces that are omitted are assigned an ephemeral
+          #       internal IP address.
+          #       - Every zone must configure the same network interfaces and the
+          #       same IP address families.
+          #       - For the zone that currently holds the VM instance, this field
+          #       is populated automatically, and any addresses you specify must
+          #       match the instance&#x27;s current addresses.
+          #       - Only internal IP addresses are supported, and this field can
+          #       only be set when the HA Controller is created.
+        &quot;a_key&quot;: { # The network interface configuration of the VM instance.
+          &quot;ipv6Address&quot;: &quot;A String&quot;, # Optional. Optional IPv6 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+          &quot;networkIP&quot;: &quot;A String&quot;, # Optional. Optional IPv4 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+        },
+      },
       &quot;nodeAffinities&quot;: [ # A set of node affinity configurations. Refer toConfiguring node
           # affinity for more information.
           # Overrides reservationAffinity.
@@ -2227,8 +2359,8 @@ Args:
         &quot;consumeReservationType&quot;: &quot;A String&quot;, # Specifies the type of reservation from which this instance can consume
             # resources: ANY_RESERVATION (default),SPECIFIC_RESERVATION, or NO_RESERVATION. See
             # Consuming reserved instances for examples.
-        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifygoogleapis.com/reservation-name as the key and specify
-            # the name of your reservation as its value.
+        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifycompute.googleapis.com/reservation-name as the key and
+            # specify the name of your reservation as its value.
         &quot;values&quot;: [ # Corresponds to the label values of a reservation resource. This can be
             # either a name to a reservation in the same project or
             # &quot;projects/different-project/reservations/some-reservation-name&quot; to
@@ -2285,6 +2417,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -2431,6 +2569,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -2592,6 +2733,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -2606,8 +2750,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -2665,6 +2815,12 @@ Returns:
           &quot;stackType&quot;: &quot;A String&quot;, # Determine which IP addresses to automatically create. Field and option
               # naming consistent with NetworkInterface configuration on Instances.
         },
+      },
+      &quot;params&quot;: { # Additional HA Controller params. # Input only. Additional parameters passed with the request, but not persisted as part
+          # of the resource. Both `params: null` and `params: {}` are treated
+          # identically as a no-op.
+        &quot;migrateDisksToRegional&quot;: True or False, # Specifies whether to automatically migrate all disks of an instance from
+            # zonal to regional before attempting to create the HaController.
       },
       &quot;region&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the region where the resource resides.
           # You must specify this field as part of the HTTP request URL.
@@ -3028,6 +3184,35 @@ Returns:
           # Value: ZoneConfiguration
         &quot;a_key&quot;: { # Config for a zone that the HaController may use for running the VM
             # instance.
+          &quot;instanceNetworkInterfaces&quot;: { # Optional. The network interface configuration of a VM instance in this zone,
+              # keyed by the name of the network interface. A VM network interface
+              # uses the nicN naming format, where N is a
+              # value between 0 and 7. The default interface
+              # is nic0. Use this field to choose the internal IP
+              # addresses of the VM instance in this zone instead of letting Compute
+              # Engine assign them automatically.
+              #
+              #
+              #       - Each key must be a name of a network interface that exists on
+              #       the VM instance. Otherwise, the request fails.
+              #       - Network interfaces that are omitted are assigned an ephemeral
+              #       internal IP address.
+              #       - Every zone must configure the same network interfaces and the
+              #       same IP address families.
+              #       - For the zone that currently holds the VM instance, this field
+              #       is populated automatically, and any addresses you specify must
+              #       match the instance&#x27;s current addresses.
+              #       - Only internal IP addresses are supported, and this field can
+              #       only be set when the HA Controller is created.
+            &quot;a_key&quot;: { # The network interface configuration of the VM instance.
+              &quot;ipv6Address&quot;: &quot;A String&quot;, # Optional. Optional IPv6 address to assign to the instance&#x27;s network interface.
+                  # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+                  # network interface stack type.
+              &quot;networkIP&quot;: &quot;A String&quot;, # Optional. Optional IPv4 address to assign to the instance&#x27;s network interface.
+                  # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+                  # network interface stack type.
+            },
+          },
           &quot;nodeAffinities&quot;: [ # A set of node affinity configurations. Refer toConfiguring node
               # affinity for more information.
               # Overrides reservationAffinity.
@@ -3048,8 +3233,8 @@ Returns:
             &quot;consumeReservationType&quot;: &quot;A String&quot;, # Specifies the type of reservation from which this instance can consume
                 # resources: ANY_RESERVATION (default),SPECIFIC_RESERVATION, or NO_RESERVATION. See
                 # Consuming reserved instances for examples.
-            &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifygoogleapis.com/reservation-name as the key and specify
-                # the name of your reservation as its value.
+            &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifycompute.googleapis.com/reservation-name as the key and
+                # specify the name of your reservation as its value.
             &quot;values&quot;: [ # Corresponds to the label values of a reservation resource. This can be
                 # either a name to a reservation in the same project or
                 # &quot;projects/different-project/reservations/some-reservation-name&quot; to
@@ -3165,6 +3350,12 @@ Args:
       &quot;stackType&quot;: &quot;A String&quot;, # Determine which IP addresses to automatically create. Field and option
           # naming consistent with NetworkInterface configuration on Instances.
     },
+  },
+  &quot;params&quot;: { # Additional HA Controller params. # Input only. Additional parameters passed with the request, but not persisted as part
+      # of the resource. Both `params: null` and `params: {}` are treated
+      # identically as a no-op.
+    &quot;migrateDisksToRegional&quot;: True or False, # Specifies whether to automatically migrate all disks of an instance from
+        # zonal to regional before attempting to create the HaController.
   },
   &quot;region&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the region where the resource resides.
       # You must specify this field as part of the HTTP request URL.
@@ -3528,6 +3719,35 @@ Args:
       # Value: ZoneConfiguration
     &quot;a_key&quot;: { # Config for a zone that the HaController may use for running the VM
         # instance.
+      &quot;instanceNetworkInterfaces&quot;: { # Optional. The network interface configuration of a VM instance in this zone,
+          # keyed by the name of the network interface. A VM network interface
+          # uses the nicN naming format, where N is a
+          # value between 0 and 7. The default interface
+          # is nic0. Use this field to choose the internal IP
+          # addresses of the VM instance in this zone instead of letting Compute
+          # Engine assign them automatically.
+          #
+          #
+          #       - Each key must be a name of a network interface that exists on
+          #       the VM instance. Otherwise, the request fails.
+          #       - Network interfaces that are omitted are assigned an ephemeral
+          #       internal IP address.
+          #       - Every zone must configure the same network interfaces and the
+          #       same IP address families.
+          #       - For the zone that currently holds the VM instance, this field
+          #       is populated automatically, and any addresses you specify must
+          #       match the instance&#x27;s current addresses.
+          #       - Only internal IP addresses are supported, and this field can
+          #       only be set when the HA Controller is created.
+        &quot;a_key&quot;: { # The network interface configuration of the VM instance.
+          &quot;ipv6Address&quot;: &quot;A String&quot;, # Optional. Optional IPv6 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+          &quot;networkIP&quot;: &quot;A String&quot;, # Optional. Optional IPv4 address to assign to the instance&#x27;s network interface.
+              # If omitted, an ephemeral IP may be assigned depending on the instance&#x27;s
+              # network interface stack type.
+        },
+      },
       &quot;nodeAffinities&quot;: [ # A set of node affinity configurations. Refer toConfiguring node
           # affinity for more information.
           # Overrides reservationAffinity.
@@ -3548,8 +3768,8 @@ Args:
         &quot;consumeReservationType&quot;: &quot;A String&quot;, # Specifies the type of reservation from which this instance can consume
             # resources: ANY_RESERVATION (default),SPECIFIC_RESERVATION, or NO_RESERVATION. See
             # Consuming reserved instances for examples.
-        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifygoogleapis.com/reservation-name as the key and specify
-            # the name of your reservation as its value.
+        &quot;key&quot;: &quot;A String&quot;, # Corresponds to the label key of a reservation resource. To target aSPECIFIC_RESERVATION by name, specifycompute.googleapis.com/reservation-name as the key and
+            # specify the name of your reservation as its value.
         &quot;values&quot;: [ # Corresponds to the label values of a reservation resource. This can be
             # either a name to a reservation in the same project or
             # &quot;projects/different-project/reservations/some-reservation-name&quot; to
@@ -3607,6 +3827,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -3753,6 +3979,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.

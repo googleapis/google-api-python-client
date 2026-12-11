@@ -36,6 +36,11 @@
 },
 {
 "description": "Regional Endpoint",
+"endpointUrl": "https://bigqueryreservation.europe-west10.rep.googleapis.com/",
+"location": "europe-west10"
+},
+{
+"description": "Regional Endpoint",
 "endpointUrl": "https://bigqueryreservation.europe-west2.rep.googleapis.com/",
 "location": "europe-west2"
 },
@@ -374,6 +379,35 @@
 },
 "response": {
 "$ref": "BiReservation"
+},
+"scopes": [
+"https://www.googleapis.com/auth/bigquery",
+"https://www.googleapis.com/auth/cloud-platform"
+]
+},
+"upgradeEdition": {
+"description": "Upgrades the edition for a list of reservations and capacity commitments. You can only upgrade to a higher edition (from `STANDARD` to `ENTERPRISE` or `ENTERPRISE_PLUS`, from `ENTERPRISE` to `ENTERPRISE_PLUS`, or from `EDITION_UNSPECIFIED` to `ENTERPRISE` or `ENTERPRISE_PLUS`). You can't downgrade an edition. The upgrade must not cause an overall flexible slot increase across the original and target editions (for example, by upgrading a reservation without upgrading its corresponding capacity commitment). Otherwise, the method fails with a `google.rpc.Code.FAILED_PRECONDITION` error. Before the upgrade, the service validates that the resources meet the requirements of the target edition (for example, all reservations within a reservation group must be upgraded together).",
+"flatPath": "v1/projects/{projectsId}/locations/{locationsId}:upgradeEdition",
+"httpMethod": "POST",
+"id": "bigqueryreservation.projects.locations.upgradeEdition",
+"parameterOrder": [
+"parent"
+],
+"parameters": {
+"parent": {
+"description": "The parent resource name that identifies the admin project and location, in the format `projects/{project}/locations/{location}`. For example, `projects/myproject/locations/us-west1`.",
+"location": "path",
+"pattern": "^projects/[^/]+/locations/[^/]+$",
+"required": true,
+"type": "string"
+}
+},
+"path": "v1/{+parent}:upgradeEdition",
+"request": {
+"$ref": "UpgradeEditionRequest"
+},
+"response": {
+"$ref": "UpgradeEditionResponse"
 },
 "scopes": [
 "https://www.googleapis.com/auth/bigquery",
@@ -932,6 +966,11 @@
 "parent"
 ],
 "parameters": {
+"filter": {
+"description": "Optional. The filter to apply to the list results. Only filtering by reservation group is supported. Examples: \"reservation_group=my-group\"",
+"location": "query",
+"type": "string"
+},
 "pageSize": {
 "description": "The maximum number of items to return per page.",
 "format": "int32",
@@ -1216,7 +1255,7 @@
 ]
 },
 "patch": {
-"description": "Updates an existing assignment. Only the `priority` field can be updated.",
+"description": "Updates an existing assignment. You can update only the `scheduling_policy` field on scheduling policy assignments.",
 "flatPath": "v1/projects/{projectsId}/locations/{locationsId}/reservations/{reservationsId}/assignments/{assignmentsId}",
 "httpMethod": "PATCH",
 "id": "bigqueryreservation.projects.locations.reservations.assignments.patch",
@@ -1317,7 +1356,7 @@
 }
 }
 },
-"revision": "20260829",
+"revision": "20261203",
 "rootUrl": "https://bigqueryreservation.googleapis.com/",
 "schemas": {
 "Assignment": {
@@ -1704,6 +1743,18 @@ false
 },
 "type": "object"
 },
+"FailoverEvent": {
+"description": "Describes the most recent failover operation on a reservation, including one that is still in progress.",
+"id": "FailoverEvent",
+"properties": {
+"softFailoverStatus": {
+"$ref": "SoftFailoverStatus",
+"description": "Output only. Status of the most recent soft failover. Retained after completion until the next failover operation overwrites it.",
+"readOnly": true
+}
+},
+"type": "object"
+},
 "FailoverReservationRequest": {
 "description": "The request for ReservationService.FailoverReservation.",
 "id": "FailoverReservationRequest",
@@ -1926,6 +1977,11 @@ false
 ],
 "type": "string"
 },
+"failoverEvent": {
+"$ref": "FailoverEvent",
+"description": "Output only. Information about the most recent failover operation on this reservation.",
+"readOnly": true
+},
 "ignoreIdleSlots": {
 "description": "Optional. If false, any query or pipeline job using this reservation will use idle slots from other reservations within the same admin project. If true, a query or pipeline job using this reservation will execute with the slot capacity specified in the slot_capacity field at most.",
 "type": "boolean"
@@ -2112,6 +2168,42 @@ false
 },
 "type": "object"
 },
+"SoftFailoverStatus": {
+"description": "Status of a soft failover operation on a reservation.",
+"id": "SoftFailoverStatus",
+"properties": {
+"currentState": {
+"description": "Output only. The current stage of the soft failover.",
+"enum": [
+"STATE_UNSPECIFIED",
+"INITIATING_FAILOVER",
+"REPLICATING_DATASET",
+"ACTIVATING_RESERVATION",
+"UPDATING_ROUTING",
+"FINALIZING_FAILOVER",
+"COMPLETED"
+],
+"enumDescriptions": [
+"Default value. This value is unused.",
+"The failover has been initiated and is being processed.",
+"Datasets are being replicated to the new primary. This is typically the longest stage; its duration depends on the volume of data.",
+"The current secondary reservation is being promoted to new primary.",
+"Query routing is being switched to the new primary.",
+"The last stage of the soft failover process.",
+"The failover completed successfully."
+],
+"readOnly": true,
+"type": "string"
+},
+"lastStateChangeTime": {
+"description": "Output only. The time at which the reservation entered the current stage.",
+"format": "google-datetime",
+"readOnly": true,
+"type": "string"
+}
+},
+"type": "object"
+},
 "SplitCapacityCommitmentRequest": {
 "description": "The request for ReservationService.SplitCapacityCommitment.",
 "id": "SplitCapacityCommitmentRequest",
@@ -2207,6 +2299,64 @@ false
 "description": "A subset of `TestPermissionsRequest.permissions` that the caller is allowed.",
 "items": {
 "type": "string"
+},
+"type": "array"
+}
+},
+"type": "object"
+},
+"UpgradeEditionRequest": {
+"description": "The request for ReservationService.UpgradeEdition. You must specify at least one reservation or capacity commitment.",
+"id": "UpgradeEditionRequest",
+"properties": {
+"capacityCommitments": {
+"description": "Optional. The resource names of the capacity commitments to upgrade, in the format `projects/{project}/locations/{location}/capacityCommitments/{capacity_commitment}`. For example, `projects/myproject/locations/us-west1/capacityCommitments/123`. These capacity commitments must be in the `ACTIVE` state and must exist under the specified `parent`. The `commitment_start_time` and `commitment_end_time` fields don't change after the upgrade.",
+"items": {
+"type": "string"
+},
+"type": "array"
+},
+"reservations": {
+"description": "Optional. The resource names of the reservations to upgrade, in the format `projects/{project}/locations/{location}/reservations/{reservation}`. For example, `projects/myproject/locations/us-west1/reservations/team1-prod`. These reservations must exist under the specified `parent`.",
+"items": {
+"type": "string"
+},
+"type": "array"
+},
+"targetEdition": {
+"description": "The edition to upgrade the capacity commitments and reservations to. Supported values are `ENTERPRISE` and `ENTERPRISE_PLUS`.",
+"enum": [
+"EDITION_UNSPECIFIED",
+"STANDARD",
+"ENTERPRISE",
+"ENTERPRISE_PLUS"
+],
+"enumDescriptions": [
+"Default value, which will be treated as ENTERPRISE.",
+"Standard edition.",
+"Enterprise edition.",
+"Enterprise Plus edition."
+],
+"type": "string"
+}
+},
+"type": "object"
+},
+"UpgradeEditionResponse": {
+"description": "The response for ReservationService.UpgradeEdition.",
+"id": "UpgradeEditionResponse",
+"properties": {
+"capacityCommitments": {
+"description": "The updated capacity commitments after the upgrade.",
+"items": {
+"$ref": "CapacityCommitment"
+},
+"type": "array"
+},
+"reservations": {
+"description": "The updated reservations after the upgrade.",
+"items": {
+"$ref": "Reservation"
 },
 "type": "array"
 }

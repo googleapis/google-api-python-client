@@ -109,7 +109,7 @@ h1, h2, h3 {
 <p class="firstline">Deletes one dynamic network interface from an active instance.</p>
 <p class="toc_element">
   <code><a href="#detachDisk">detachDisk(project, zone, instance, deviceName, requestId=None, x__xgafv=None)</a></code></p>
-<p class="firstline">Detaches a disk from an instance.</p>
+<p class="firstline">Detaches a disk from an instance. To prevent issues on subsequent reboots</p>
 <p class="toc_element">
   <code><a href="#get">get(project, zone, instance, view=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Returns the specified Instance resource.</p>
@@ -1522,6 +1522,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   includeAllScopes: boolean, Indicates whether every visible scope for each scope type (zone, region,
 global) should be included in the response. For new resource types added
 after this field, the flag has no effect as new resource types will always
@@ -1543,8 +1546,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -1603,6 +1612,8 @@ Returns:
           &quot;confidentialInstanceConfig&quot;: { # A set of Confidential Instance options.
             &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
             &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+                # When enabled, the technology used defaults to
+                # AMD SEV unless confidentialInstanceType is specified.
           },
           &quot;cpuPlatform&quot;: &quot;A String&quot;, # Output only. [Output Only] The CPU platform used by this instance.
           &quot;creationTimestamp&quot;: &quot;A String&quot;, # Output only. [Output Only] Creation timestamp inRFC3339 text format.
@@ -2793,7 +2804,10 @@ Returns:
                   # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
             },
             &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-            &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+            &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+                # Off signal should be skipped during shutdown operation of VM.
+                #
+                # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
                 # Off and ACPI G3 Mechanical
                 # Off for Standard VMs and 30 seconds for Spot VMs.
             &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -2922,6 +2936,7 @@ Returns:
           &quot;workloadIdentityConfig&quot;: {
             &quot;identity&quot;: &quot;A String&quot;,
             &quot;identityCertificateEnabled&quot;: True or False,
+            &quot;identityType&quot;: &quot;A String&quot;,
           },
           &quot;zone&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the zone where the instance resides.
               # You must specify this field as part of the HTTP request URL. It is
@@ -3850,16 +3865,14 @@ Args:
     # compute.regionInstances.bulkInsert . This resource is not persisted
     # anywhere, it is used only for processing the requests.
   &quot;count&quot;: &quot;A String&quot;, # The maximum number of instances to create.
-  &quot;instanceFlexibilityPolicy&quot;: { # A flexible specification of machine types for instances to create. # A flexible specification of machine type of instances to create.
-    &quot;instanceSelections&quot;: { # Specification of alternative, flexible instance subsets.
-        # One of them will be selected to create the instances
-        # based on various criteria, like:
-        # - ranks,
-        # - location policy,
-        # - current capacity,
-        # - available reservations (you can specify affinity in
-        # InstanceProperties),
-        # - SWAN/GOOSE limitations.
+  &quot;instanceFlexibilityPolicy&quot;: { # A flexible specification of machine types for instances to create. # A specification of alternative machine types to use when creating
+      # instances. A single bulkInsert request can create instances with multiple
+      # different machine types based on capacity and quota availability. This
+      # field is supported only for regional bulkInsert requests. For more
+      # information, see About
+      # instance flexibility for VMs created in bulk.
+    &quot;instanceSelections&quot;: { # Specifies named instance selections that define properties for instances
+        # created in bulk.
         # Key is an arbitrary, unique RFC1035 string that identifies the instance
         # selection.
       &quot;a_key&quot;: { # Specification of machine type to use. Every position inside this message
@@ -4432,6 +4445,8 @@ Args:
         # Note that for MachineImage, this is not supported yet.
       &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
       &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+          # When enabled, the technology used defaults to
+          # AMD SEV unless confidentialInstanceType is specified.
     },
     &quot;description&quot;: &quot;A String&quot;, # An optional text description for the instances that are created from these
         # properties.
@@ -5387,7 +5402,10 @@ Args:
             # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
       },
       &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-      &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+      &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+          # Off signal should be skipped during shutdown operation of VM.
+          #
+          # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
           # Off and ACPI G3 Mechanical
           # Off for Standard VMs and 30 seconds for Spot VMs.
       &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -5438,6 +5456,7 @@ Args:
     &quot;workloadIdentityConfig&quot;: {
       &quot;identity&quot;: &quot;A String&quot;,
       &quot;identityCertificateEnabled&quot;: True or False,
+      &quot;identityType&quot;: &quot;A String&quot;,
     },
   },
   &quot;locationPolicy&quot;: { # Configuration for location policy among multiple possible locations # Policy for choosing target zone. For more information, seeCreate VMs in
@@ -6741,7 +6760,9 @@ Returns:
 
 <div class="method">
     <code class="details" id="detachDisk">detachDisk(project, zone, instance, deviceName, requestId=None, x__xgafv=None)</code>
-  <pre>Detaches a disk from an instance.
+  <pre>Detaches a disk from an instance. To prevent issues on subsequent reboots
+of the instance, you must remove or comment out the disk&#x27;s entry from
+the `/etc/fstab` file, if one exists, after detaching the disk.
 
 Args:
   project: string, Project ID for this request. (required)
@@ -7100,6 +7121,8 @@ Returns:
   &quot;confidentialInstanceConfig&quot;: { # A set of Confidential Instance options.
     &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
     &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+        # When enabled, the technology used defaults to
+        # AMD SEV unless confidentialInstanceType is specified.
   },
   &quot;cpuPlatform&quot;: &quot;A String&quot;, # Output only. [Output Only] The CPU platform used by this instance.
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # Output only. [Output Only] Creation timestamp inRFC3339 text format.
@@ -8290,7 +8313,10 @@ Returns:
           # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
     },
     &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-    &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+    &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+        # Off signal should be skipped during shutdown operation of VM.
+        #
+        # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
         # Off and ACPI G3 Mechanical
         # Off for Standard VMs and 30 seconds for Spot VMs.
     &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -8419,6 +8445,7 @@ Returns:
   &quot;workloadIdentityConfig&quot;: {
     &quot;identity&quot;: &quot;A String&quot;,
     &quot;identityCertificateEnabled&quot;: True or False,
+    &quot;identityType&quot;: &quot;A String&quot;,
   },
   &quot;zone&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the zone where the instance resides.
       # You must specify this field as part of the HTTP request URL. It is
@@ -10154,6 +10181,8 @@ Args:
   &quot;confidentialInstanceConfig&quot;: { # A set of Confidential Instance options.
     &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
     &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+        # When enabled, the technology used defaults to
+        # AMD SEV unless confidentialInstanceType is specified.
   },
   &quot;cpuPlatform&quot;: &quot;A String&quot;, # Output only. [Output Only] The CPU platform used by this instance.
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # Output only. [Output Only] Creation timestamp inRFC3339 text format.
@@ -11344,7 +11373,10 @@ Args:
           # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
     },
     &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-    &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+    &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+        # Off signal should be skipped during shutdown operation of VM.
+        #
+        # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
         # Off and ACPI G3 Mechanical
         # Off for Standard VMs and 30 seconds for Spot VMs.
     &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -11473,6 +11505,7 @@ Args:
   &quot;workloadIdentityConfig&quot;: {
     &quot;identity&quot;: &quot;A String&quot;,
     &quot;identityCertificateEnabled&quot;: True or False,
+    &quot;identityType&quot;: &quot;A String&quot;,
   },
   &quot;zone&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the zone where the instance resides.
       # You must specify this field as part of the HTTP request URL. It is
@@ -11859,6 +11892,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -11873,8 +11909,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -11934,6 +11976,8 @@ Returns:
       &quot;confidentialInstanceConfig&quot;: { # A set of Confidential Instance options.
         &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
         &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+            # When enabled, the technology used defaults to
+            # AMD SEV unless confidentialInstanceType is specified.
       },
       &quot;cpuPlatform&quot;: &quot;A String&quot;, # Output only. [Output Only] The CPU platform used by this instance.
       &quot;creationTimestamp&quot;: &quot;A String&quot;, # Output only. [Output Only] Creation timestamp inRFC3339 text format.
@@ -13124,7 +13168,10 @@ Returns:
               # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
         },
         &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-        &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+        &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+            # Off signal should be skipped during shutdown operation of VM.
+            #
+            # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
             # Off and ACPI G3 Mechanical
             # Off for Standard VMs and 30 seconds for Spot VMs.
         &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -13253,6 +13300,7 @@ Returns:
       &quot;workloadIdentityConfig&quot;: {
         &quot;identity&quot;: &quot;A String&quot;,
         &quot;identityCertificateEnabled&quot;: True or False,
+        &quot;identityType&quot;: &quot;A String&quot;,
       },
       &quot;zone&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the zone where the instance resides.
           # You must specify this field as part of the HTTP request URL. It is
@@ -13366,6 +13414,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -13380,8 +13431,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -13530,6 +13587,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -13544,8 +13604,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -19208,7 +19274,10 @@ Args:
         # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
   },
   &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-  &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+  &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+      # Off signal should be skipped during shutdown operation of VM.
+      # 
+      # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
       # Off and ACPI G3 Mechanical
       # Off for Standard VMs and 30 seconds for Spot VMs.
   &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -22810,6 +22879,8 @@ Args:
   &quot;confidentialInstanceConfig&quot;: { # A set of Confidential Instance options.
     &quot;confidentialInstanceType&quot;: &quot;A String&quot;, # Defines the type of technology used by the confidential instance.
     &quot;enableConfidentialCompute&quot;: True or False, # Defines whether the instance should have confidential compute enabled.
+        # When enabled, the technology used defaults to
+        # AMD SEV unless confidentialInstanceType is specified.
   },
   &quot;cpuPlatform&quot;: &quot;A String&quot;, # Output only. [Output Only] The CPU platform used by this instance.
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # Output only. [Output Only] Creation timestamp inRFC3339 text format.
@@ -24000,7 +24071,10 @@ Args:
           # 60 sec/min * 60 min/hr * 24 hr/day * 365.25 days/year * 10000 years
     },
     &quot;provisioningModel&quot;: &quot;A String&quot;, # Specifies the provisioning model of the instance.
-    &quot;skipGuestOsShutdown&quot;: True or False, # Default is false and there will be 120 seconds between GCE ACPI G2 Soft
+    &quot;skipGuestOsShutdown&quot;: True or False, # Defines whether GCE ACPI G2 Soft
+        # Off signal should be skipped during shutdown operation of VM.
+        #
+        # Default is false, meaning there will be 120 seconds between GCE ACPI G2 Soft
         # Off and ACPI G3 Mechanical
         # Off for Standard VMs and 30 seconds for Spot VMs.
     &quot;terminationTime&quot;: &quot;A String&quot;, # Specifies the timestamp, when the instance will be terminated, inRFC3339 text format. If specified, the instance
@@ -24129,6 +24203,7 @@ Args:
   &quot;workloadIdentityConfig&quot;: {
     &quot;identity&quot;: &quot;A String&quot;,
     &quot;identityCertificateEnabled&quot;: True or False,
+    &quot;identityType&quot;: &quot;A String&quot;,
   },
   &quot;zone&quot;: &quot;A String&quot;, # Output only. [Output Only] URL of the zone where the instance resides.
       # You must specify this field as part of the HTTP request URL. It is
@@ -24146,6 +24221,8 @@ properties require.
       NO_EFFECT - No changes can be made to the instance.
       REFRESH - The instance will not restart.
       RESTART - The instance will restart, potentially on a different host.
+      RESTART_IN_PLACE - The instance will restart on the same host. Data on all local SSDs
+will be preserved.
   mostDisruptiveAllowedAction: string, Specifies the most disruptive action that can be taken on the instance
 as part of the update. Compute Engine returns an error if the
 instance properties require a more disruptive action as part of the
@@ -24156,6 +24233,8 @@ NO_EFFECT, REFRESH, and RESTART.
       NO_EFFECT - No changes can be made to the instance.
       REFRESH - The instance will not restart.
       RESTART - The instance will restart, potentially on a different host.
+      RESTART_IN_PLACE - The instance will restart on the same host. Data on all local SSDs
+will be preserved.
   requestId: string, An optional request ID to identify requests. Specify a unique request ID so
 that if you must retry your request, the server will know to ignore the
 request if it has already been completed.

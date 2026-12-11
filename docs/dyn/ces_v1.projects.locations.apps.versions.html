@@ -196,6 +196,7 @@ Args:
         &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
           &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
           &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+          &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
         },
         &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
         &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -281,7 +282,7 @@ Args:
           &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
-          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
         },
         &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
           &quot;A String&quot;,
@@ -338,18 +339,23 @@ Args:
             &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
             &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
             &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+            &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
             &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+            &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+              { # A warning message encountered during voice sample processing.
+                &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+              },
+            ],
           },
         ],
         &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
         &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
           &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-            &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
             &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
             &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
             &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-            &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
           },
         },
       },
@@ -447,7 +453,7 @@ Args:
       ],
       &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
         &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
         &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
         &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
           &quot;A String&quot;,
@@ -480,9 +486,10 @@ Args:
         },
         &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
           &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-          &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
           &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
+        &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
         &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
           &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
           &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -499,6 +506,7 @@ Args:
       &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
         &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
         &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+        &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
       },
       &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
       &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -635,6 +643,7 @@ Args:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -649,6 +658,7 @@ Args:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -725,6 +735,9 @@ Args:
           ],
           &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
           &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+          &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+            &quot;A String&quot;,
+          ],
         },
         &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
         &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -738,9 +751,10 @@ Args:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
         },
         &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
           &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -750,9 +764,10 @@ Args:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
           },
           &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
             &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -960,6 +975,7 @@ Args:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -972,6 +988,7 @@ Args:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -1174,6 +1191,7 @@ Args:
             &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
           },
         },
+        &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
         &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
           &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
             &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.
@@ -1617,6 +1635,7 @@ Returns:
         &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
           &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
           &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+          &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
         },
         &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
         &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -1702,7 +1721,7 @@ Returns:
           &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
-          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
         },
         &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
           &quot;A String&quot;,
@@ -1759,18 +1778,23 @@ Returns:
             &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
             &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
             &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+            &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
             &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+            &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+              { # A warning message encountered during voice sample processing.
+                &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+              },
+            ],
           },
         ],
         &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
         &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
           &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-            &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
             &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
             &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
             &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-            &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
           },
         },
       },
@@ -1868,7 +1892,7 @@ Returns:
       ],
       &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
         &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
         &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
         &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
           &quot;A String&quot;,
@@ -1901,9 +1925,10 @@ Returns:
         },
         &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
           &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-          &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
           &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
+        &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
         &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
           &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
           &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -1920,6 +1945,7 @@ Returns:
       &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
         &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
         &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+        &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
       },
       &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
       &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -2056,6 +2082,7 @@ Returns:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -2070,6 +2097,7 @@ Returns:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -2146,6 +2174,9 @@ Returns:
           ],
           &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
           &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+          &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+            &quot;A String&quot;,
+          ],
         },
         &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
         &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -2159,9 +2190,10 @@ Returns:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
         },
         &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
           &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -2171,9 +2203,10 @@ Returns:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
           },
           &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
             &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -2381,6 +2414,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -2393,6 +2427,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -2595,6 +2630,7 @@ Returns:
             &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
           },
         },
+        &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
         &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
           &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
             &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.
@@ -3063,6 +3099,7 @@ Returns:
         &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
           &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
           &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+          &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
         },
         &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
         &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -3148,7 +3185,7 @@ Returns:
           &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
-          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
         },
         &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
           &quot;A String&quot;,
@@ -3205,18 +3242,23 @@ Returns:
             &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
             &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
             &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+            &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
             &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+            &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+              { # A warning message encountered during voice sample processing.
+                &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+              },
+            ],
           },
         ],
         &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
         &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
           &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-            &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
             &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
             &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
             &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-            &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
           },
         },
       },
@@ -3314,7 +3356,7 @@ Returns:
       ],
       &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
         &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
         &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
         &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
           &quot;A String&quot;,
@@ -3347,9 +3389,10 @@ Returns:
         },
         &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
           &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-          &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
           &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
+        &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
         &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
           &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
           &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -3366,6 +3409,7 @@ Returns:
       &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
         &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
         &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+        &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
       },
       &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
       &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -3502,6 +3546,7 @@ Returns:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -3516,6 +3561,7 @@ Returns:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -3592,6 +3638,9 @@ Returns:
           ],
           &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
           &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+          &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+            &quot;A String&quot;,
+          ],
         },
         &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
         &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -3605,9 +3654,10 @@ Returns:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
         },
         &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
           &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -3617,9 +3667,10 @@ Returns:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
           },
           &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
             &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -3827,6 +3878,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -3839,6 +3891,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -4041,6 +4094,7 @@ Returns:
             &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
           },
         },
+        &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
         &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
           &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
             &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.
@@ -4667,6 +4721,7 @@ Returns:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
             &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -4752,7 +4807,7 @@ Returns:
               &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
                 &quot;a_key&quot;: &quot;A String&quot;,
               },
-              &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+              &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
             },
             &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
               &quot;A String&quot;,
@@ -4809,18 +4864,23 @@ Returns:
                 &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
                 &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
                 &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+                &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
                 &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+                &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+                  { # A warning message encountered during voice sample processing.
+                    &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                    &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+                  },
+                ],
               },
             ],
             &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
             &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
               &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-                &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
                 &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
                 &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
                 &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
                 &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-                &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
               },
             },
           },
@@ -4918,7 +4978,7 @@ Returns:
           ],
           &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
             &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-            &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+            &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
             &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
             &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
               &quot;A String&quot;,
@@ -4951,9 +5011,10 @@ Returns:
             },
             &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
               &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-              &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+              &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
               &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
             },
+            &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
             &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
               &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
               &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -4970,6 +5031,7 @@ Returns:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
           &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -5106,6 +5168,7 @@ Returns:
                       &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                       &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                       &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                      &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                       &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                       &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                         &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -5120,6 +5183,7 @@ Returns:
                       &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                         &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                       },
+                      &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                       &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                       &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                         &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -5196,6 +5260,9 @@ Returns:
               ],
               &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
               &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+              &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+                &quot;A String&quot;,
+              ],
             },
             &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
             &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -5209,9 +5276,10 @@ Returns:
               &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
                 &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                 &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
               },
               &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-              &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+              &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
             },
             &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
               &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -5221,9 +5289,10 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-                &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+                &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
               },
               &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
                 &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -5431,6 +5500,7 @@ Returns:
                     &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                       &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                       &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                      &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                     },
                     &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
                   },
@@ -5443,6 +5513,7 @@ Returns:
                     &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                       &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                       &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                      &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                     },
                     &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
                   },
@@ -5645,6 +5716,7 @@ Returns:
                 &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
               },
             },
+            &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
             &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
               &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
                 &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.
@@ -6106,6 +6178,7 @@ Args:
         &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
           &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
           &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+          &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
         },
         &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
         &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -6191,7 +6264,7 @@ Args:
           &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
-          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
         },
         &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
           &quot;A String&quot;,
@@ -6248,18 +6321,23 @@ Args:
             &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
             &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
             &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+            &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
             &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+            &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+              { # A warning message encountered during voice sample processing.
+                &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+              },
+            ],
           },
         ],
         &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
         &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
           &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-            &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
             &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
             &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
             &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-            &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
           },
         },
       },
@@ -6357,7 +6435,7 @@ Args:
       ],
       &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
         &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
         &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
         &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
           &quot;A String&quot;,
@@ -6390,9 +6468,10 @@ Args:
         },
         &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
           &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-          &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
           &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
+        &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
         &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
           &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
           &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -6409,6 +6488,7 @@ Args:
       &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
         &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
         &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+        &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
       },
       &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
       &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -6545,6 +6625,7 @@ Args:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -6559,6 +6640,7 @@ Args:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -6635,6 +6717,9 @@ Args:
           ],
           &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
           &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+          &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+            &quot;A String&quot;,
+          ],
         },
         &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
         &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -6648,9 +6733,10 @@ Args:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
         },
         &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
           &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -6660,9 +6746,10 @@ Args:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
           },
           &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
             &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -6870,6 +6957,7 @@ Args:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -6882,6 +6970,7 @@ Args:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -7084,6 +7173,7 @@ Args:
             &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
           },
         },
+        &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
         &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
           &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
             &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.
@@ -7527,6 +7617,7 @@ Returns:
         &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
           &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
           &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+          &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
         },
         &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the agent. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
         &quot;remoteA2aAgent&quot;: { # The agent which will transfer execution to a remote [A2A](https://github.com/a2aproject/A2A) agent. # Optional. The remote [A2A](https://github.com/a2aproject/A2A) agent to be used for the agent execution.
@@ -7612,7 +7703,7 @@ Returns:
           &quot;outputVariableMapping&quot;: { # Optional. The mapping of the Dialogflow session parameters names to the app variables names to be sent back to the CES agent after the Dialogflow agent execution ends.
             &quot;a_key&quot;: &quot;A String&quot;,
           },
-          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: only response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to true will be interruptable, all other messages follow the app-level barge-in settings.
+          &quot;respectResponseInterruptionSettings&quot;: True or False, # Optional. Indicates whether to respect the message-level interruption settings configured in the Dialogflow agent. * If false: all response messages from the Dialogflow agent follow the app-level barge-in settings. * If true: response messages with [`allow_playback_interruption`](https://docs.cloud.google.com/dialogflow/cx/docs/reference/rpc/google.cloud.dialogflow.cx.v3#text) set to false will not be interruptable regardless of the app-level barge-in settings, all other messages follow the app-level barge-in settings.
         },
         &quot;tools&quot;: [ # Optional. List of available tools for the agent. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
           &quot;A String&quot;,
@@ -7669,18 +7760,23 @@ Returns:
             &quot;previewAudioContent&quot;: &quot;A String&quot;, # Output only. Synthesized preview audio for custom voice, formatted as canonical WAV (LINEAR16, 24kHz, 16-bit, mono).
             &quot;previewText&quot;: &quot;A String&quot;, # Optional. Text for synthesizing preview audio for custom voice.
             &quot;voiceInstruction&quot;: &quot;A String&quot;, # Optional. Natural language instructions for voice style, tone, pacing, or pronunciation.
+            &quot;voiceInstructionMode&quot;: &quot;A String&quot;, # Optional. Instruction mode for the voice sample. If unspecified, defaults to NO_INSTRUCTION.
             &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file.
+            &quot;warnings&quot;: [ # Output only. Warning messages encountered during voice clone processing (e.g. low audio level).
+              { # A warning message encountered during voice sample processing.
+                &quot;message&quot;: &quot;A String&quot;, # Output only. A human-readable description of the warning.
+                &quot;type&quot;: &quot;A String&quot;, # Output only. The type of the warning.
+              },
+            ],
           },
         ],
         &quot;inactivityTimeout&quot;: &quot;A String&quot;, # Optional. The duration of user inactivity (no speech or interaction) before the agent prompts the user for reengagement. If not set, the agent will not prompt the user for reengagement.
         &quot;synthesizeSpeechConfigs&quot;: { # Optional. Configuration of how the agent response should be synthesized, mapping from the language code to SynthesizeSpeechConfig. If the configuration for the specified language code is not found, the configuration for the root language code will be used. For example, if the map contains &quot;en-us&quot; and &quot;en&quot;, and the specified language code is &quot;en-gb&quot;, then &quot;en&quot; configuration will be used. Note: Language code is case-insensitive.
           &quot;a_key&quot;: { # Configuration for how the agent response should be synthesized.
-            &quot;consentAudioGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the consent audio for voice cloning.
             &quot;instruction&quot;: &quot;A String&quot;, # Optional. The instruction used to synthesize speech when using a generative model.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The model used to synthesize audio. Currently supported values: - &quot;gemini-3.1-flash-tts-preview&quot; If empty, Chirp3-HD is used.
             &quot;speakingRate&quot;: 3.14, # Optional. The speaking rate/speed in the range [0.25, 2.0]. 1.0 is the normal native speed supported by the specific voice. 2.0 is twice as fast, and 0.5 is half as fast. Values outside of the range [0.25, 2.0] will return an error.
             &quot;voice&quot;: &quot;A String&quot;, # Optional. The name of the voice. If not set, the service will choose a voice based on the other parameters such as language_code. For the list of available voices, please refer to [Supported voices and languages](https://cloud.google.com/text-to-speech/docs/voices) from Cloud Text-to-Speech.
-            &quot;voiceSampleGcsUri&quot;: &quot;A String&quot;, # Optional. Deprecated: Use `custom_voice_samples` in AudioProcessingConfig instead. The Cloud Storage URI to the audio sample for voice cloning. The audio sample should be a mono-channel, 24kHz WAV file. Note: Please make sure the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com` has `storage.objects.get` permission to the Cloud Storage object.
           },
         },
       },
@@ -7778,7 +7874,7 @@ Returns:
       ],
       &quot;languageSettings&quot;: { # Language settings of the app. # Optional. Language settings of the app.
         &quot;defaultLanguageCode&quot;: &quot;A String&quot;, # Optional. The default language code of the app.
-        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If true, agents in the app will use pre-built instructions to improve handling of multilingual input.
+        &quot;enableMultilingualSupport&quot;: True or False, # Optional. Enables multilingual support. If `true`, agents in the app will use pre-built instructions to improve handling of multilingual input.
         &quot;fallbackAction&quot;: &quot;A String&quot;, # Optional. Deprecated: This feature is no longer supported. Use `enable_multilingual_support` instead to improve handling of multilingual input. The action to perform when an agent receives input in an unsupported language. This can be a predefined action or a custom tool call. Valid values are: - A tool&#x27;s full resource name, which triggers a specific tool execution. - A predefined system action, such as &quot;escalate&quot; or &quot;exit&quot;, which triggers an EndSession signal with corresponding metadata to terminate the conversation.
         &quot;supportedLanguageCodes&quot;: [ # Optional. List of languages codes supported by the app, in addition to the `default_language_code`.
           &quot;A String&quot;,
@@ -7811,9 +7907,10 @@ Returns:
         },
         &quot;redactionConfig&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Configuration for how sensitive data should be redacted.
           &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
-          &quot;enableRedaction&quot;: True or False, # Optional. If true, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
           &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
+        &quot;requiredRecordingConsent&quot;: True or False, # Optional. Whether the app has to say what may be recorded before anything is kept. When true, a session starts with recording off and stays off until the client sends SessionInput.recording_control, which then decides every turn from that point on. This covers audio recording as well as conversation history, BigQuery export and Cloud Logging. When `false`, the default, the settings above decide on their own and the client does not have to send anything.
         &quot;unredactedAudioRecordingConfig&quot;: { # Configuration for how the audio interactions should be recorded. # Optional. Configures an additional recording of unredacted audio. This can be used to maintain a raw audio copy when audio redaction is enabled, typically for auditing or monitoring purposes.
           &quot;gcsBucket&quot;: &quot;A String&quot;, # Optional. The [Cloud Storage](https://cloud.google.com/storage) bucket to store the session audio recordings. The URI must start with &quot;gs://&quot;. Please choose a bucket location that meets your data residency requirements. Note: If the Cloud Storage bucket is in a different project from the app, you should grant `storage.objects.create` permission to the CES service agent `service-@gcp-sa-ces.iam.gserviceaccount.com`.
           &quot;gcsPathPrefix&quot;: &quot;A String&quot;, # Optional. The Cloud Storage path prefix for audio recordings. This prefix can include the following placeholders, which will be dynamically substituted at serving time: - $project: project ID - $location: app location - $app: app ID - $date: session date in YYYY-MM-DD format - $session: session ID If the path prefix is not specified, the default prefix `$project/$location/$app/$date/$session/` will be used.
@@ -7830,6 +7927,7 @@ Returns:
       &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. The default LLM model settings for the app. Individual resources (e.g. agents, guardrails) can override these configurations as needed.
         &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
         &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+        &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
       },
       &quot;name&quot;: &quot;A String&quot;, # Identifier. The unique identifier of the app. Format: `projects/{project}/locations/{location}/apps/{app}`
       &quot;pinned&quot;: True or False, # Optional. Whether the app is pinned in the app list.
@@ -7966,6 +8064,7 @@ Returns:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -7980,6 +8079,7 @@ Returns:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -8056,6 +8156,9 @@ Returns:
           ],
           &quot;disregardDiacritics&quot;: True or False, # Optional. If true, diacritics are ignored during matching.
           &quot;matchType&quot;: &quot;A String&quot;, # Required. Match type for the content filter.
+          &quot;sensitiveWordsExemptions&quot;: [ # Optional. Entries of the sensitive words list that this guardrail allows. Only valid when match_type is SENSITIVE_WORDS. Each value must equal a list entry (case-insensitive, surrounding whitespace ignored); other values have no effect. Applies to this guardrail only. At most 1000 entries of up to 256 characters each.
+            &quot;A String&quot;,
+          ],
         },
         &quot;createTime&quot;: &quot;A String&quot;, # Output only. Timestamp when the guardrail was created.
         &quot;description&quot;: &quot;A String&quot;, # Optional. Description of the guardrail.
@@ -8069,9 +8172,10 @@ Returns:
           &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
             &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
             &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+            &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
           },
           &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+          &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
         },
         &quot;llmPromptSecurity&quot;: { # Guardrail that blocks the conversation if the input is considered unsafe based on the LLM classification. # Optional. Guardrail that blocks the conversation if the prompt is considered unsafe based on the LLM classification.
           &quot;customPolicy&quot;: { # Guardrail that blocks the conversation if the LLM response is considered violating the policy based on the LLM classification. # Optional. Use a user-defined LlmPolicy to configure the security guardrail.
@@ -8081,9 +8185,10 @@ Returns:
             &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Model settings.
               &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
               &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+              &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
             },
             &quot;policyScope&quot;: &quot;A String&quot;, # Required. Defines when to apply the policy check during the conversation. If set to `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input. When applying the policy to the agent response, additional latency will be introduced before the agent can respond.
-            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt.
+            &quot;prompt&quot;: &quot;A String&quot;, # Required. Policy prompt. Supports session variable placeholders (`{var}`) as well as `{agent_system_instruction}` to inject the agent&#x27;s resolved system instructions.
           },
           &quot;defaultSettings&quot;: { # Configuration for default system security settings. # Optional. Use the system&#x27;s predefined default security settings. To select this mode, include an empty &#x27;default_settings&#x27; message in the request. The &#x27;default_prompt_template&#x27; field within will be populated by the server in the response.
             &quot;defaultPromptTemplate&quot;: &quot;A String&quot;, # Output only. The default prompt template used by the system. This field is for display purposes to show the user what prompt the system uses by default. It is OUTPUT_ONLY.
@@ -8291,6 +8396,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Required. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -8303,6 +8409,7 @@ Returns:
                 &quot;modelSettings&quot;: { # Model settings contains various configurations for the LLM model. # Optional. Configurations for the LLM model.
                   &quot;model&quot;: &quot;A String&quot;, # Optional. The LLM model that the agent should use. If not set, the agent will inherit the model from its parent agent.
                   &quot;temperature&quot;: 3.14, # Optional. If set, this temperature will be used for the LLM model. Temperature controls the randomness of the model&#x27;s responses. Lower temperatures produce responses that are more predictable. Higher temperatures produce responses that are more creative.
+                  &quot;thinkingLevel&quot;: &quot;A String&quot;, # Optional. The thinking level of the model.
                 },
                 &quot;prompt&quot;: &quot;A String&quot;, # Optional. The prompt definition. If not set, default prompt will be used.
               },
@@ -8505,6 +8612,7 @@ Returns:
             &quot;service&quot;: &quot;A String&quot;, # Required. The name of [Service Directory](https://cloud.google.com/service-directory) service. Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`. Location of the service directory must be the same as the location of the app.
           },
         },
+        &quot;readOnly&quot;: True or False, # Output only. Indicates whether the tool is read-only. If true, the tool cannot be modified by the user.
         &quot;remoteAgentTool&quot;: { # Represents a tool that allows the agent to call another remote agent. # Optional. The remote agent tool.
           &quot;agentCard&quot;: { # AgentCard conveys key information about a remote agent. It is a trimmed version of the AgentCard defined in the A2A protocol https://a2a-protocol.org/dev/specification/#441-agentcard # Required. The agent card of the remote agent that this tool invokes.
             &quot;description&quot;: &quot;A String&quot;, # Required. A description of the agent&#x27;s domain of action/solution space.

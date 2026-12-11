@@ -172,6 +172,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   includeAllScopes: boolean, Indicates whether every visible scope for each scope type (zone, region,
 global) should be included in the response. For new resource types added
 after this field, the flag has no effect as new resource types will always
@@ -193,8 +196,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -248,6 +257,25 @@ Returns:
           &quot;network&quot;: &quot;A String&quot;, # The URL of the network this target instance uses to forward traffic.
               # If not specified, the traffic will be forwarded to the network that
               # the default network interface belongs to.
+          &quot;params&quot;: { # Additional target instance parameters. # Input only. [Input Only] Additional params passed with the request, but not persisted
+              # as part of resource payload.
+            &quot;resourceManagerTags&quot;: { # Tag keys/values directly bound to this resource.
+                # Tag keys and values have the same definition as resource
+                # manager tags. The field is allowed for INSERT
+                # only. The keys/values to set on the resource should be specified in
+                # either ID { : } or Namespaced format
+                # { : }.
+                # For example the following are valid inputs:
+                # * {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;tagKeys/123&quot; : &quot;tagValues/456&quot;}
+                # * {&quot;123/environment&quot; : &quot;production&quot;, &quot;345/abc&quot; : &quot;xyz&quot;}
+                # Note:
+                # * Invalid combinations of ID &amp; namespaced format are not supported. For
+                #   instance: {&quot;123/environment&quot; : &quot;tagValues/444&quot;} is invalid.
+                # * Inconsistent format is not supported. For instance:
+                #   {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;123/env&quot; : &quot;prod&quot;} is invalid.
+              &quot;a_key&quot;: &quot;A String&quot;,
+            },
+          },
           &quot;securityPolicy&quot;: &quot;A String&quot;, # [Output Only] The resource URL for the security policy associated with this
               # target instance.
           &quot;selfLink&quot;: &quot;A String&quot;, # [Output Only] Server-defined URL for the resource.
@@ -403,6 +431,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -549,6 +583,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -696,6 +733,25 @@ Returns:
   &quot;network&quot;: &quot;A String&quot;, # The URL of the network this target instance uses to forward traffic.
       # If not specified, the traffic will be forwarded to the network that
       # the default network interface belongs to.
+  &quot;params&quot;: { # Additional target instance parameters. # Input only. [Input Only] Additional params passed with the request, but not persisted
+      # as part of resource payload.
+    &quot;resourceManagerTags&quot;: { # Tag keys/values directly bound to this resource.
+        # Tag keys and values have the same definition as resource
+        # manager tags. The field is allowed for INSERT
+        # only. The keys/values to set on the resource should be specified in
+        # either ID { : } or Namespaced format
+        # { : }.
+        # For example the following are valid inputs:
+        # * {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;tagKeys/123&quot; : &quot;tagValues/456&quot;}
+        # * {&quot;123/environment&quot; : &quot;production&quot;, &quot;345/abc&quot; : &quot;xyz&quot;}
+        # Note:
+        # * Invalid combinations of ID &amp; namespaced format are not supported. For
+        #   instance: {&quot;123/environment&quot; : &quot;tagValues/444&quot;} is invalid.
+        # * Inconsistent format is not supported. For instance:
+        #   {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;123/env&quot; : &quot;prod&quot;} is invalid.
+      &quot;a_key&quot;: &quot;A String&quot;,
+    },
+  },
   &quot;securityPolicy&quot;: &quot;A String&quot;, # [Output Only] The resource URL for the security policy associated with this
       # target instance.
   &quot;selfLink&quot;: &quot;A String&quot;, # [Output Only] Server-defined URL for the resource.
@@ -751,6 +807,25 @@ Args:
   &quot;network&quot;: &quot;A String&quot;, # The URL of the network this target instance uses to forward traffic.
       # If not specified, the traffic will be forwarded to the network that
       # the default network interface belongs to.
+  &quot;params&quot;: { # Additional target instance parameters. # Input only. [Input Only] Additional params passed with the request, but not persisted
+      # as part of resource payload.
+    &quot;resourceManagerTags&quot;: { # Tag keys/values directly bound to this resource.
+        # Tag keys and values have the same definition as resource
+        # manager tags. The field is allowed for INSERT
+        # only. The keys/values to set on the resource should be specified in
+        # either ID { : } or Namespaced format
+        # { : }.
+        # For example the following are valid inputs:
+        # * {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;tagKeys/123&quot; : &quot;tagValues/456&quot;}
+        # * {&quot;123/environment&quot; : &quot;production&quot;, &quot;345/abc&quot; : &quot;xyz&quot;}
+        # Note:
+        # * Invalid combinations of ID &amp; namespaced format are not supported. For
+        #   instance: {&quot;123/environment&quot; : &quot;tagValues/444&quot;} is invalid.
+        # * Inconsistent format is not supported. For instance:
+        #   {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;123/env&quot; : &quot;prod&quot;} is invalid.
+      &quot;a_key&quot;: &quot;A String&quot;,
+    },
+  },
   &quot;securityPolicy&quot;: &quot;A String&quot;, # [Output Only] The resource URL for the security policy associated with this
       # target instance.
   &quot;selfLink&quot;: &quot;A String&quot;, # [Output Only] Server-defined URL for the resource.
@@ -813,6 +888,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -959,6 +1040,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.
@@ -1121,6 +1205,9 @@ you would use `name ne .*instance`.
 
 You cannot combine constraints on multiple fields using regular
 expressions.
+
+Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+combined in the same request.
   maxResults: integer, The maximum number of results per page that should be returned.
 If the number of available results is larger than `maxResults`,
 Compute Engine returns a `nextPageToken` that can be used to get
@@ -1135,8 +1222,14 @@ results based on the `creationTimestamp` field in
 reverse chronological order (newest result first). Use this to sort
 resources like operations so that the newest operation is returned first.
 
-Currently, only sorting by `name` or
-`creationTimestamp desc` is supported.
+Currently, only sorting by `name` (or `name asc`) and
+`creationTimestamp desc` is supported. Sorting by `name desc` or
+`creationTimestamp` (which defaults to ascending order) is not supported.
+
+For `aggregatedList` requests, `orderBy` sorts resources within each
+individual location (`zones/*`, `regions/*`, or `global`) rather than
+across all locations. For non-aggregated `list` requests, `orderBy` cannot
+be combined with `filter` in the same request.
   pageToken: string, Specifies a page token to use. Set `pageToken` to the
 `nextPageToken` returned by a previous list request to get
 the next page of results.
@@ -1186,6 +1279,25 @@ Returns:
       &quot;network&quot;: &quot;A String&quot;, # The URL of the network this target instance uses to forward traffic.
           # If not specified, the traffic will be forwarded to the network that
           # the default network interface belongs to.
+      &quot;params&quot;: { # Additional target instance parameters. # Input only. [Input Only] Additional params passed with the request, but not persisted
+          # as part of resource payload.
+        &quot;resourceManagerTags&quot;: { # Tag keys/values directly bound to this resource.
+            # Tag keys and values have the same definition as resource
+            # manager tags. The field is allowed for INSERT
+            # only. The keys/values to set on the resource should be specified in
+            # either ID { : } or Namespaced format
+            # { : }.
+            # For example the following are valid inputs:
+            # * {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;tagKeys/123&quot; : &quot;tagValues/456&quot;}
+            # * {&quot;123/environment&quot; : &quot;production&quot;, &quot;345/abc&quot; : &quot;xyz&quot;}
+            # Note:
+            # * Invalid combinations of ID &amp; namespaced format are not supported. For
+            #   instance: {&quot;123/environment&quot; : &quot;tagValues/444&quot;} is invalid.
+            # * Inconsistent format is not supported. For instance:
+            #   {&quot;tagKeys/333&quot; : &quot;tagValues/444&quot;, &quot;123/env&quot; : &quot;prod&quot;} is invalid.
+          &quot;a_key&quot;: &quot;A String&quot;,
+        },
+      },
       &quot;securityPolicy&quot;: &quot;A String&quot;, # [Output Only] The resource URL for the security policy associated with this
           # target instance.
       &quot;selfLink&quot;: &quot;A String&quot;, # [Output Only] Server-defined URL for the resource.
@@ -1315,6 +1427,12 @@ Returns:
   &quot;creationTimestamp&quot;: &quot;A String&quot;, # [Deprecated] This field is deprecated.
   &quot;description&quot;: &quot;A String&quot;, # [Output Only] A textual description of the operation, which is
       # set when the operation is created.
+  &quot;details&quot;: { # [Output Only] Extended details about the operation&#x27;s execution.
+    &quot;data&quot;: { # Machine readable data from the message.
+      &quot;a_key&quot;: &quot;&quot;,
+    },
+    &quot;message&quot;: &quot;A String&quot;, # Human or AI readable details on execution of the operation.
+  },
   &quot;endTime&quot;: &quot;A String&quot;, # [Output Only] The time that this operation was completed. This value is inRFC3339
       # text format.
   &quot;error&quot;: { # [Output Only] If errors are generated during processing of the operation,
@@ -1461,6 +1579,9 @@ Returns:
         &quot;targetVmCount&quot;: 42, # [Output Only] Count of VMs originally planned to be created.
       },
     },
+  },
+  &quot;instancesTroubleshootOperationMetadata&quot;: { # [Output Only] Operation metadata for instances.troubleshoot. # Output only. [Output Only] Operation metadata for instances.troubleshoot.
+    &quot;troubleshootOutput&quot;: &quot;A String&quot;, # Output only. [Output Only] Serialized output of the troubleshooting diagnostic run.
   },
   &quot;kind&quot;: &quot;compute#operation&quot;, # Output only. [Output Only] Type of the resource. Always `compute#operation` for
       # Operation resources.

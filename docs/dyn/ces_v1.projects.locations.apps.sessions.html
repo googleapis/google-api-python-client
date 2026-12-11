@@ -133,7 +133,7 @@ Args:
 { # Request message for SessionService.RunSession.
   &quot;config&quot;: { # The configuration for the session. # Required. The configuration for the session.
     &quot;deployment&quot;: &quot;A String&quot;, # Optional. The deployment of the app to use for the session. Format: `projects/{project}/locations/{location}/apps/{app}/deployments/{deployment}`
-    &quot;enableTextStreaming&quot;: True or False, # Optional. Whether to enable streaming text outputs from the model. By default, text outputs from the model are collected before sending to the client. NOTE: This is only supported for text (non-voice) sessions via StreamRunSession or BidiRunSession.
+    &quot;enableTextStreaming&quot;: True or False, # Optional. Whether to stream text output from the model to the client incrementally as it is generated. Defaults to `false`. * When disabled, the model&#x27;s text output is buffered, and each text output sent to the client is a complete sentence. Clients can render each text output on a new line. * When enabled, each text output may contain only part of a sentence. Clients should concatenate consecutive text outputs to render the complete response. NOTE: This is only supported for text (non-voice) sessions using StreamRunSession or BidiRunSession.
     &quot;entryAgent&quot;: &quot;A String&quot;, # Optional. The entry agent to handle the session. If not specified, the session will be handled by the root agent of the app. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
     &quot;excludeDiagnosticInfo&quot;: True or False, # Optional. Whether to exclude diagnostic info from the session output.
     &quot;historicalContexts&quot;: [ # Optional. The historical context of the session, including user inputs, agent responses, and other messages. Typically, CES agent would manage session automatically so client doesn&#x27;t need to explicitly populate this field. However, client can optionally override the historical contexts to force the session start from certain state.
@@ -168,6 +168,7 @@ Args:
               &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
               &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
               &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+              &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
               &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
               &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                 &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -182,6 +183,7 @@ Args:
               &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                 &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
               },
+              &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
               &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
               &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                 &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -198,6 +200,8 @@ Args:
         &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
       },
     ],
+    &quot;includeLlmThoughtSummary&quot;: True or False, # Optional. Whether to include LLM thought summaries in the session outputs.
+    &quot;includeProgressUpdate&quot;: True or False, # Optional. Whether to include intermediate processing update to the client. If enabled, the update will be sent back in SessionOutput.progress.
     &quot;inputAudioConfig&quot;: { # InputAudioConfig configures how the CES agent should interpret the incoming audio data. # Optional. Configuration for processing the input audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the input audio data.
       &quot;noiseSuppressionLevel&quot;: &quot;A String&quot;, # Optional. Whether to enable noise suppression on the input audio. Available values are &quot;low&quot;, &quot;moderate&quot;, &quot;high&quot;, &quot;very_high&quot;.
@@ -240,6 +244,7 @@ Args:
         &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
       },
+      &quot;recordingControl&quot;: &quot;A String&quot;, # Optional. Whether the conversation may be recorded and logged from here on. Use this when the app, rather than the agent, decides what may be kept: for example when the end user has to consent to being recorded before anything about the call can be stored. The value stays in effect until the client sends a different one, so it only needs to be sent when the answer changes. Whatever is in effect when a turn completes decides that turn, both whether its audio reaches the recording bucket and whether its transcript reaches conversation history, BigQuery and Cloud Logging. It covers the agent&#x27;s side of the turn as well as the end user&#x27;s. Turns that complete before the client first sends this are recorded according to the app&#x27;s logging settings, as though the field did not exist. If more than one input in the same request sets it, the last one wins.
       &quot;text&quot;: &quot;A String&quot;, # Optional. Text data from the end user.
       &quot;toolResponses&quot;: { # Execution results for the requested tool calls from the client. # Optional. Execution results for the tool calls from the client.
         &quot;toolResponses&quot;: [ # Optional. The list of tool execution results.
@@ -251,6 +256,7 @@ Args:
             &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
               &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
             },
+            &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
             &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
             &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
               &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -298,11 +304,6 @@ Returns:
           },
         ],
       },
-      &quot;context&quot;: [ # Context messages for external supervision guardrails.
-        {
-          &quot;a_key&quot;: &quot;&quot;, # Properties of the object. Contains field @type with type URL.
-        },
-      ],
       &quot;diagnosticInfo&quot;: { # Contains execution details during the processing. # Optional. Diagnostic information contains execution details during the processing of the input. Only populated in the last SessionOutput (with `turn_completed=true`) for each turn.
         &quot;messages&quot;: [ # List of the messages that happened during the processing.
           { # A message within a conversation.
@@ -336,6 +337,7 @@ Returns:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -350,6 +352,7 @@ Returns:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -415,6 +418,7 @@ Returns:
             &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
             &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
             &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+            &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
             &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
             &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
               &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -442,7 +446,7 @@ Args:
 { # Request message for SessionService.RunSession.
   &quot;config&quot;: { # The configuration for the session. # Required. The configuration for the session.
     &quot;deployment&quot;: &quot;A String&quot;, # Optional. The deployment of the app to use for the session. Format: `projects/{project}/locations/{location}/apps/{app}/deployments/{deployment}`
-    &quot;enableTextStreaming&quot;: True or False, # Optional. Whether to enable streaming text outputs from the model. By default, text outputs from the model are collected before sending to the client. NOTE: This is only supported for text (non-voice) sessions via StreamRunSession or BidiRunSession.
+    &quot;enableTextStreaming&quot;: True or False, # Optional. Whether to stream text output from the model to the client incrementally as it is generated. Defaults to `false`. * When disabled, the model&#x27;s text output is buffered, and each text output sent to the client is a complete sentence. Clients can render each text output on a new line. * When enabled, each text output may contain only part of a sentence. Clients should concatenate consecutive text outputs to render the complete response. NOTE: This is only supported for text (non-voice) sessions using StreamRunSession or BidiRunSession.
     &quot;entryAgent&quot;: &quot;A String&quot;, # Optional. The entry agent to handle the session. If not specified, the session will be handled by the root agent of the app. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
     &quot;excludeDiagnosticInfo&quot;: True or False, # Optional. Whether to exclude diagnostic info from the session output.
     &quot;historicalContexts&quot;: [ # Optional. The historical context of the session, including user inputs, agent responses, and other messages. Typically, CES agent would manage session automatically so client doesn&#x27;t need to explicitly populate this field. However, client can optionally override the historical contexts to force the session start from certain state.
@@ -477,6 +481,7 @@ Args:
               &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
               &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
               &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+              &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
               &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
               &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                 &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -491,6 +496,7 @@ Args:
               &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                 &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
               },
+              &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
               &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
               &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                 &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -507,6 +513,8 @@ Args:
         &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
       },
     ],
+    &quot;includeLlmThoughtSummary&quot;: True or False, # Optional. Whether to include LLM thought summaries in the session outputs.
+    &quot;includeProgressUpdate&quot;: True or False, # Optional. Whether to include intermediate processing update to the client. If enabled, the update will be sent back in SessionOutput.progress.
     &quot;inputAudioConfig&quot;: { # InputAudioConfig configures how the CES agent should interpret the incoming audio data. # Optional. Configuration for processing the input audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the input audio data.
       &quot;noiseSuppressionLevel&quot;: &quot;A String&quot;, # Optional. Whether to enable noise suppression on the input audio. Available values are &quot;low&quot;, &quot;moderate&quot;, &quot;high&quot;, &quot;very_high&quot;.
@@ -549,6 +557,7 @@ Args:
         &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
         &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
       },
+      &quot;recordingControl&quot;: &quot;A String&quot;, # Optional. Whether the conversation may be recorded and logged from here on. Use this when the app, rather than the agent, decides what may be kept: for example when the end user has to consent to being recorded before anything about the call can be stored. The value stays in effect until the client sends a different one, so it only needs to be sent when the answer changes. Whatever is in effect when a turn completes decides that turn, both whether its audio reaches the recording bucket and whether its transcript reaches conversation history, BigQuery and Cloud Logging. It covers the agent&#x27;s side of the turn as well as the end user&#x27;s. Turns that complete before the client first sends this are recorded according to the app&#x27;s logging settings, as though the field did not exist. If more than one input in the same request sets it, the last one wins.
       &quot;text&quot;: &quot;A String&quot;, # Optional. Text data from the end user.
       &quot;toolResponses&quot;: { # Execution results for the requested tool calls from the client. # Optional. Execution results for the tool calls from the client.
         &quot;toolResponses&quot;: [ # Optional. The list of tool execution results.
@@ -560,6 +569,7 @@ Args:
             &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
               &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
             },
+            &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
             &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
             &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
               &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -607,11 +617,6 @@ Returns:
           },
         ],
       },
-      &quot;context&quot;: [ # Context messages for external supervision guardrails.
-        {
-          &quot;a_key&quot;: &quot;&quot;, # Properties of the object. Contains field @type with type URL.
-        },
-      ],
       &quot;diagnosticInfo&quot;: { # Contains execution details during the processing. # Optional. Diagnostic information contains execution details during the processing of the input. Only populated in the last SessionOutput (with `turn_completed=true`) for each turn.
         &quot;messages&quot;: [ # List of the messages that happened during the processing.
           { # A message within a conversation.
@@ -645,6 +650,7 @@ Returns:
                   &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
                   &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
                   &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -659,6 +665,7 @@ Returns:
                   &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
                     &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
                   },
+                  &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
                   &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
                   &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
                     &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
@@ -724,6 +731,7 @@ Returns:
             &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
             &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
             &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+            &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
             &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
             &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
               &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
