@@ -1196,6 +1196,15 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
         )
 
         expanded_url = uritemplate.expand(pathUrl, params)
+        # Reserved expansion ({+var}) leaves '?' and '#' unencoded and no
+        # discovery path template contains either character, so a literal one
+        # here came from a parameter value and ends the path component early:
+        # the rest of the template is dropped and the query appended below
+        # becomes caller-controlled query or fragment data.
+        if "?" in expanded_url or "#" in expanded_url:
+            raise TypeError(
+                "Path parameter values must not contain '?' or '#': %s" % expanded_url
+            )
         url = _urljoin(self._baseUrl, expanded_url + query)
 
         resumable = None
