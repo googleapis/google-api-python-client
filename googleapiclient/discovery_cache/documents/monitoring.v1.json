@@ -751,9 +751,41 @@
 }
 }
 }
+},
+"prometheus": {
+"resources": {
+"api": {
+"resources": {
+"v2": {
+"methods": {
+"write": {
+"description": "Writes Prometheus time series to Cloud Monitoring using the Prometheus Remote Write protocol.This method is compatible with Prometheus's remote write 2.0 spec: https://prometheus.io/docs/specs/prw/remote_write_spec_2_0",
+"flatPath": "v1/prometheus/api/v2/write",
+"httpMethod": "POST",
+"id": "monitoring.prometheus.api.v2.write",
+"parameterOrder": [],
+"parameters": {},
+"path": "v1/prometheus/api/v2/write",
+"request": {
+"$ref": "Request"
+},
+"response": {
+"$ref": "HttpBody"
+},
+"scopes": [
+"https://www.googleapis.com/auth/cloud-platform",
+"https://www.googleapis.com/auth/monitoring",
+"https://www.googleapis.com/auth/monitoring.write"
+]
+}
+}
+}
+}
+}
+}
 }
 },
-"revision": "20260903",
+"revision": "20261207",
 "rootUrl": "https://monitoring.googleapis.com/",
 "schemas": {
 "Aggregation": {
@@ -943,6 +975,23 @@
 "The highest-valued entries are selected first."
 ],
 "type": "string"
+}
+},
+"type": "object"
+},
+"BucketSpan": {
+"description": "A BucketSpan defines a number of consecutive buckets with their offset. Logically, it would be more straightforward to include the bucket counts in the Span. However, the protobuf representation is more compact in the way the data is structured here (with all the buckets in a single array separate from the Spans).",
+"id": "BucketSpan",
+"properties": {
+"length": {
+"description": "Length of consecutive buckets.",
+"format": "uint32",
+"type": "integer"
+},
+"offset": {
+"description": "Gap to previous span, or starting point for 1st span (which can be negative).",
+"format": "int32",
+"type": "integer"
 }
 },
 "type": "object"
@@ -1513,6 +1562,31 @@
 },
 "type": "object"
 },
+"Exemplar": {
+"description": "Exemplar is an additional information attached to some series' samples. It is typically used to attach an example trace or request ID associated with the metric changes.",
+"id": "Exemplar",
+"properties": {
+"labelsRefs": {
+"description": "labels_refs is an optional list of label name-value pair references, encoded as indices to the Request.symbols array. This list's len is always a multiple of 2, and the underlying labels should be sorted lexicographically. If the exemplar references a trace it should use the trace_id label name, as a best practice.",
+"items": {
+"format": "uint32",
+"type": "integer"
+},
+"type": "array"
+},
+"timestamp": {
+"description": "timestamp represents the timestamp of the exemplar in ms.For Go, see github.com/prometheus/prometheus/model/timestamp/timestamp.go for conversion from/to time.Time to Prometheus timestamp.",
+"format": "int64",
+"type": "string"
+},
+"value": {
+"description": "value represents an exact example value. This can be useful when the exemplar is attached to a histogram, which only gives an estimated value through buckets.",
+"format": "double",
+"type": "number"
+}
+},
+"type": "object"
+},
 "Field": {
 "description": "A single field of a message type.New usages of this message as an alternative to FieldDescriptorProto are strongly discouraged. This message does not reliability preserve all information necessary to model the schema and preserve semantics. Instead make use of FileDescriptorSet which preserves the necessary information.",
 "id": "Field",
@@ -1666,6 +1740,123 @@
 },
 "type": "object"
 },
+"Histogram": {
+"description": "A native histogram message, supporting * sparse exponential bucketing, custom bucketing. * float or integer histograms.See the full spec: https://prometheus.io/docs/specs/native_histograms/",
+"id": "Histogram",
+"properties": {
+"countFloat": {
+"format": "double",
+"type": "number"
+},
+"countInt": {
+"format": "uint64",
+"type": "string"
+},
+"customValues": {
+"description": "custom_values is an additional field used by non-exponential bucketing layouts.For custom buckets (-53 schema value) custom_values specify monotonically increasing upper inclusive boundaries for the bucket counts with arbitrary widths for this histogram. In other words, custom_values represents custom, explicit bucketing that could have been converted from the classic histograms.Those bounds are then referenced by spans in positive_spans with corresponding positive counts of deltas (refer to positive_spans for more details). This way we can have encode sparse histograms with custom bucketing (many buckets are often not used).Note that for custom bounds, even negative observations are placed in the positive counts to simplify the implementation and avoid ambiguity of where to place an underflow bucket, e.g. (-2, 1]. Therefore negative buckets and the zero bucket are unused, if the schema indicates custom bucketing.For each upper boundary the previous boundary represent the lower exclusive boundary for that bucket. The first element is the upper inclusive boundary for the first bucket, which implicitly has a lower inclusive bound of -Inf. This is similar to \"le\" label semantics on classic histograms. You may add a bucket with an upper bound of 0 to make sure that you really have no negative observations, but in practice, native histogram rendering will show both with or without first upper boundary 0 and no negative counts as the same case.The last element is not only the upper inclusive bound of the last regular bucket, but implicitly the lower exclusive bound of the +Inf bucket.",
+"items": {
+"format": "double",
+"type": "number"
+},
+"type": "array"
+},
+"negativeCounts": {
+"description": "Absolute count of each bucket.",
+"items": {
+"format": "double",
+"type": "number"
+},
+"type": "array"
+},
+"negativeDeltas": {
+"description": "Use either \"negative_deltas\" or \"negative_counts\", the former for regular histograms with integer counts, the latter for float histograms. Count delta of each bucket compared to previous one (or to zero for 1st bucket).",
+"items": {
+"format": "int64",
+"type": "string"
+},
+"type": "array"
+},
+"negativeSpans": {
+"description": "Negative Buckets.",
+"items": {
+"$ref": "BucketSpan"
+},
+"type": "array"
+},
+"positiveCounts": {
+"description": "Absolute count of each bucket.",
+"items": {
+"format": "double",
+"type": "number"
+},
+"type": "array"
+},
+"positiveDeltas": {
+"description": "Use either \"positive_deltas\" or \"positive_counts\", the former for regular histograms with integer counts, the latter for float histograms. Count delta of each bucket compared to previous one (or to zero for 1st bucket).",
+"items": {
+"format": "int64",
+"type": "string"
+},
+"type": "array"
+},
+"positiveSpans": {
+"description": "Positive Buckets.In case of custom buckets (-53 schema value) the positive buckets are interpreted as follows: * The span offset+length points to an the index of the custom_values array or +Inf if pointing to the len of the array. * The counts and deltas have the same meaning as for exponential histograms.",
+"items": {
+"$ref": "BucketSpan"
+},
+"type": "array"
+},
+"resetHint": {
+"enum": [
+"RESET_HINT_UNSPECIFIED",
+"RESET_HINT_YES",
+"RESET_HINT_NO",
+"RESET_HINT_GAUGE"
+],
+"enumDescriptions": [
+"Need to test for a counter reset explicitly.",
+"This is the 1st histogram after a counter reset.",
+"There was no counter reset between this and the previous Histogram.",
+"This is a gauge histogram where counter resets don't happen."
+],
+"type": "string"
+},
+"schema": {
+"description": "The schema defines the bucket schema. Currently, valid numbers are -53 and numbers in range of -4 <= n <= 8. More valid numbers might be added in future for new bucketing layouts.The schema equal to -53 means custom buckets. See custom_values field description for more details.Values between -4 and 8 represent base-2 bucket schema, where 1 is a bucket boundary in each case, and then each power of two is divided into 2^n (n is schema value) logarithmic buckets. Or in other words, each bucket boundary is the previous boundary times 2^(2^-n).",
+"format": "int32",
+"type": "integer"
+},
+"startTimestamp": {
+"description": "start_timestamp represents an optional start timestamp for the histogram sample, in ms format. The start timestamp represents the time when the histogram started counting, which can increase the accuracy of certain processing and query semantics (e.g. rates).Note: * That some receivers might require start timestamps for certain metric types; rejecting such samples within the Request as a result. * start timestamp is the same as \"created timestamp\" name Prometheus used in the past.For Go, see github.com/prometheus/prometheus/model/timestamp/timestamp.go for conversion from/to time.Time to Prometheus timestamp.Note that the \"optional\" keyword is omitted due to efficiency and consistency. Zero value means value not set. If you need to use exactly zero value for the timestamp, use 1 millisecond before or after.",
+"format": "int64",
+"type": "string"
+},
+"sum": {
+"description": "Sum of observations in the histogram.",
+"format": "double",
+"type": "number"
+},
+"timestamp": {
+"description": "timestamp represents timestamp of the sample in ms.For Go, see github.com/prometheus/prometheus/model/timestamp/timestamp.go for conversion from/to time.Time to Prometheus timestamp.",
+"format": "int64",
+"type": "string"
+},
+"zeroCountFloat": {
+"format": "double",
+"type": "number"
+},
+"zeroCountInt": {
+"format": "uint64",
+"type": "string"
+},
+"zeroThreshold": {
+"description": "Breadth of the zero bucket.",
+"format": "double",
+"type": "number"
+}
+},
+"type": "object"
+},
 "HttpBody": {
 "description": "Message that represents an arbitrary HTTP body. It should only be used for payload formats that can't be represented as JSON, such as raw binary or an HTML page.This message can be used both in streaming and non-streaming API methods in the request as well as the response.It can be used as a top-level request field, which is convenient if one wants to extract parameters from either the URL or HTTP template into the request fields and also want access to the raw HTTP body.Example: message GetResourceRequest { // A unique request id. string request_id = 1; // The raw HTTP body is bound to this field. google.api.HttpBody http_body = 2; } service ResourceService { rpc GetResource(GetResourceRequest) returns (google.api.HttpBody); rpc UpdateResource(google.api.HttpBody) returns (google.protobuf.Empty); } Example with streaming methods: service CaldavService { rpc GetCalendar(stream google.api.HttpBody) returns (stream google.api.HttpBody); rpc UpdateCalendar(stream google.api.HttpBody) returns (stream google.api.HttpBody); } Use of this type only changes how the request and response bodies are handled, all other features will continue to work unchanged.",
 "id": "HttpBody",
@@ -1792,6 +1983,46 @@
 "column": {
 "description": "Required. The column name within in the dataset used for the measure.",
 "type": "string"
+}
+},
+"type": "object"
+},
+"Metadata": {
+"description": "Metadata represents the metadata associated with the given series' samples.",
+"id": "Metadata",
+"properties": {
+"helpRef": {
+"description": "help_ref is a reference to the Request.symbols array representing help text for the metric. Help is optional, reference should point to an empty string in such a case.",
+"format": "uint32",
+"type": "integer"
+},
+"type": {
+"enum": [
+"METRIC_TYPE_UNSPECIFIED",
+"METRIC_TYPE_COUNTER",
+"METRIC_TYPE_GAUGE",
+"METRIC_TYPE_HISTOGRAM",
+"METRIC_TYPE_GAUGEHISTOGRAM",
+"METRIC_TYPE_SUMMARY",
+"METRIC_TYPE_INFO",
+"METRIC_TYPE_STATESET"
+],
+"enumDescriptions": [
+"",
+"",
+"",
+"",
+"",
+"",
+"",
+""
+],
+"type": "string"
+},
+"unitRef": {
+"description": "unit_ref is a reference to the Request.symbols array representing a unit for the metric. Unit is optional, reference should point to an empty string in such a case.",
+"format": "uint32",
+"type": "integer"
 }
 },
 "type": "object"
@@ -2233,6 +2464,26 @@
 },
 "type": "object"
 },
+"Request": {
+"id": "Request",
+"properties": {
+"symbols": {
+"description": "symbols contains a de-duplicated array of string elements used for various items in a Request message, like labels and metadata items. For the sender's convenience around empty values for optional fields like unit_ref, symbols array MUST start with empty string.To decode each of the symbolized strings, referenced, by \"ref(s)\" suffix, you need to lookup the actual string by index from symbols array. The order of strings is up to the sender. The receiver should not assume any particular encoding.",
+"items": {
+"type": "string"
+},
+"type": "array"
+},
+"timeseries": {
+"description": "timeseries represents an array of distinct series with 0 or more samples.",
+"items": {
+"$ref": "TimeSeries"
+},
+"type": "array"
+}
+},
+"type": "object"
+},
 "Row": {
 "description": "Defines the layout properties and content for a row.",
 "id": "Row",
@@ -2262,6 +2513,28 @@
 "$ref": "Row"
 },
 "type": "array"
+}
+},
+"type": "object"
+},
+"Sample": {
+"description": "Sample represents series sample.",
+"id": "Sample",
+"properties": {
+"startTimestamp": {
+"description": "start_timestamp represents an optional start timestamp for the sample, in ms format. This information is typically used for counter, histogram (cumulative) or delta type metrics.For cumulative metrics, the start timestamp represents the time when the counter started counting (sometimes referred to as start timestamp), which can increase the accuracy of certain processing and query semantics (e.g. rates).Note: * That some receivers might require start timestamps for certain metric types; rejecting such samples within the Request as a result. * start timestamp is the same as \"created timestamp\" name Prometheus used in the past.For Go, see github.com/prometheus/prometheus/model/timestamp/timestamp.go for conversion from/to time.Time to Prometheus timestamp.Note that the \"optional\" keyword is omitted due to efficiency and consistency. Zero value means value not set. If you need to use exactly zero value for the timestamp, use 1 millisecond before or after.",
+"format": "int64",
+"type": "string"
+},
+"timestamp": {
+"description": "timestamp represents timestamp of the sample in ms.For Go, see github.com/prometheus/prometheus/model/timestamp/timestamp.go for conversion from/to time.Time to Prometheus timestamp.",
+"format": "int64",
+"type": "string"
+},
+"value": {
+"description": "value of the sample.",
+"format": "double",
+"type": "number"
 }
 },
 "type": "object"
@@ -2878,6 +3151,45 @@
 "description": "Optional. Specifies the duration used to shift the data relative to current time as the end time. The duration must be positive.",
 "format": "google-duration",
 "type": "string"
+}
+},
+"type": "object"
+},
+"TimeSeries": {
+"description": "TimeSeries represents a single series.",
+"id": "TimeSeries",
+"properties": {
+"exemplars": {
+"description": "exemplars represents an optional set of exemplars attached to this series' samples.",
+"items": {
+"$ref": "Exemplar"
+},
+"type": "array"
+},
+"histograms": {
+"items": {
+"$ref": "Histogram"
+},
+"type": "array"
+},
+"labelsRefs": {
+"description": "labels_refs is a list of label name-value pair references, encoded as indices to the Request.symbols array. This list's length is always a multiple of two, and the underlying labels should be sorted lexicographically.Note that there might be multiple TimeSeries objects in the same Requests with the same labels e.g. for different exemplars, metadata or start timestamp.",
+"items": {
+"format": "uint32",
+"type": "integer"
+},
+"type": "array"
+},
+"metadata": {
+"$ref": "Metadata",
+"description": "metadata represents the metadata associated with the given series' samples."
+},
+"samples": {
+"description": "Timeseries messages can either specify samples or (native) histogram samples (histogram field), but not both. For a typical sender (real-time metric streaming), in healthy cases, there will be only one sample or histogram.Samples and histograms are sorted by timestamp (older first).",
+"items": {
+"$ref": "Sample"
+},
+"type": "array"
 }
 },
 "type": "object"
