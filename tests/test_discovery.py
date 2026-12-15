@@ -2104,6 +2104,29 @@ class Discovery(unittest.TestCase):
         except TypeError as e:
             self.assertTrue("unexpected" in str(e))
 
+    def test_path_params_reject_query_and_fragment_delimiters(self):
+        self.http = HttpMock(datafile("logging.json"), {"status": "200"})
+        service = build("logging", "v2", http=self.http, static_discovery=False)
+
+        # logName is expanded with {+logName}, which does not encode '?' or
+        # '#', and its pattern ^projects/[^/]+/logs/[^/]+$ admits both, so
+        # neither the template nor the pattern keeps the value in the path.
+        for log_name in ("projects/p/logs/x?alt=media&", "projects/p/logs/x#"):
+            with self.assertRaises(TypeError) as caught:
+                service.projects().logs().delete(logName=log_name)
+            self.assertIn("'?' or '#'", str(caught.exception))
+
+        # The rest of the template is dropped too, so the request would be
+        # sent to a path other than the one the method names.
+        with self.assertRaises(TypeError):
+            service.projects().logs().list(parent="projects/p?x=1&")
+
+        request = service.projects().logs().delete(logName="projects/p/logs/x")
+        self.assertEqual(
+            request.uri,
+            "https://logging.googleapis.com/v2/projects/p/logs/x?alt=json",
+        )
+
     def _check_query_types(self, request):
         parsed = urllib.parse.urlparse(request.uri)
         q = urllib.parse.parse_qs(parsed.query)
