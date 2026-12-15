@@ -128,6 +128,7 @@ Returns:
   An object of the form:
 
     { # The profile for a scanned table.
+  &quot;cluster&quot;: &quot;A String&quot;, # The name of the cluster containing the table, if the resource profiled is contained within a cluster. For example, if an AlloyDB table was profiled, the value of this field is the name of the [AlloyDB cluster](https://docs.cloud.google.com/alloydb/docs/overview#clusters) that contains the table.
   &quot;configSnapshot&quot;: { # Snapshot of the configurations used to generate the profile. # The snapshot of the configurations used to generate the profile.
     &quot;dataProfileJob&quot;: { # Configuration for setting up a job to scan resources for profile generation. Only one data profile configuration may exist per organization, folder, or project. The generated data profiles are retained according to the [data retention policy] (https://docs.cloud.google.com/sensitive-data-protection/docs/data-profiles#retention). # A copy of the configuration used to generate this profile. This is deprecated, and the DiscoveryConfig field is preferred moving forward. DataProfileJobConfig will still be written here for Discovery in BigQuery for backwards compatibility, but will not be updated with new fields, while DiscoveryConfig will.
       &quot;dataProfileActions&quot;: [ # Actions to execute at the completion of the job.
@@ -293,7 +294,7 @@ Returns:
           &quot;allAssetInventoryAssets&quot;: True or False, # All AWS assets stored in Asset Inventory that didn&#x27;t match other AWS discovery configs.
         },
       },
-      &quot;processingLocation&quot;: { # Configure processing location for discovery and inspection. For example, image OCR is only provided in limited regions but configuring ProcessingLocation will redirect OCR to a location where OCR is provided. # Optional. Processing location configuration. Vertex AI dataset scanning will set processing_location.image_fallback_type to MultiRegionProcessing by default.
+      &quot;processingLocation&quot;: { # Configure processing location for discovery and inspection. For example, image OCR is only provided in limited regions but configuring ProcessingLocation will redirect OCR to a location where OCR is provided. # Optional. Processing location configuration. Scanning managed datasets in Gemini will set processing_location.image_fallback_type to MultiRegionProcessing by default.
         &quot;documentFallbackLocation&quot;: { # Configure document processing to fall back to any of the following processing options if document processing is unavailable in the original request location. # Document processing falls back using this configuration.
           &quot;globalProcessing&quot;: { # Processing occurs in the global region. # Processing occurs in the global region.
           },
@@ -310,6 +311,51 @@ Returns:
       &quot;status&quot;: &quot;A String&quot;, # Required. A status for this configuration.
       &quot;targets&quot;: [ # Target to match against for determining what to scan and how frequently.
         { # Target used to match against for Discovery.
+          &quot;alloydbTarget&quot;: { # Target used to match against for discovery with AlloyDB tables. # AlloyDB target for Discovery. The first target to match a table will be the one applied.
+            &quot;conditions&quot;: { # Requirements that must be true before a table is profiled for the first time. # In addition to matching the filter, these conditions must be true before a profile is generated.
+              &quot;types&quot;: [ # Data profiles will only be generated for the database resource types specified in this field. If not specified, defaults to [DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES].
+                &quot;A String&quot;,
+              ],
+            },
+            &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for database resources that match this filter.
+            },
+            &quot;filter&quot;: { # Determines what tables will have profiles generated within an organization or project. Includes the ability to filter by regular expression patterns on project ID, cluster, database, and database resource name. # Required. The tables the discovery cadence applies to. The first target with a matching filter will be the one to apply to a table.
+              &quot;collection&quot;: { # Match database resources using regex filters. Examples of database resources are tables, views, and stored procedures. # A specific set of database resources for this filter to apply to.
+                &quot;includeRegexes&quot;: { # A collection of regular expressions to determine what database resources to match against. # A collection of regular expressions to match a database resource against.
+                  &quot;patterns&quot;: [ # A group of regular expression patterns to match against one or more database resources. Maximum of 100 entries. The sum of all regular expression&#x27;s length can&#x27;t exceed 10 KiB.
+                    { # A pattern to match against one or more database resources. At least one pattern must be specified. Regular expressions use RE2 [syntax](https://github.com/google/re2/wiki/Syntax); a guide can be found under the google/re2 repository on GitHub.
+                      &quot;clusterRegex&quot;: &quot;A String&quot;, # Regular expression to test the cluster name against. If empty, all clusters match.
+                      &quot;databaseRegex&quot;: &quot;A String&quot;, # Regex to test the database name against. If empty, all databases match.
+                      &quot;databaseResourceNameRegex&quot;: &quot;A String&quot;, # Regex to test the database resource&#x27;s name against. An example of a database resource name is a table&#x27;s name. Other database resource names like view names could be included in the future. If empty, all database resources match.
+                      &quot;instanceRegex&quot;: &quot;A String&quot;, # Regex to test the instance name against. If empty, all instances match.
+                      &quot;projectIdRegex&quot;: &quot;A String&quot;, # For organizations, if unset, will match all projects. Has no effect for configurations created within a project.
+                    },
+                  ],
+                },
+              },
+              &quot;databaseResourceReference&quot;: { # Identifies a single database resource within AlloyDB. # The database resource to scan. Targets including this can only include one target (the target with this database resource reference).
+                &quot;cluster&quot;: &quot;A String&quot;, # Required. The cluster where this resource is located.
+                &quot;clusterLocation&quot;: &quot;A String&quot;, # Required. The location of the cluster, for example, &quot;us-central1&quot;.
+                &quot;database&quot;: &quot;A String&quot;, # Required. Name of a database within the cluster.
+                &quot;databaseResource&quot;: &quot;A String&quot;, # Required. Name of a database resource, for example, a table within the database, in the format `.`.
+                &quot;projectId&quot;: &quot;A String&quot;, # Required. If within a project-level config, then this must match the config&#x27;s project ID.
+              },
+              &quot;others&quot;: { # Match database resources not covered by any other filter. # Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
+              },
+            },
+            &quot;generationCadence&quot;: { # How often existing tables should have their profiles refreshed. New tables are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New tables that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
+              &quot;inspectTemplateModifiedCadence&quot;: { # The cadence at which to update data profiles when the inspection rules defined by the `InspectTemplate` change. # Governs when to update data profiles when the inspection rules defined by the `InspectTemplate` change. If not set, changing the template will not cause a data profile to update.
+                &quot;frequency&quot;: &quot;A String&quot;, # How frequently data profiles can be updated when the template is modified. Defaults to never.
+              },
+              &quot;refreshFrequency&quot;: &quot;A String&quot;, # Data changes (non-schema changes) in AlloyDB tables can&#x27;t trigger reprofiling. If you set this field, profiles are refreshed at this frequency regardless of whether the underlying tables have changed. Defaults to never.
+              &quot;schemaModifiedCadence&quot;: { # How frequently to modify the profile when the table&#x27;s schema is modified. # When to reprofile if the schema has changed.
+                &quot;frequency&quot;: &quot;A String&quot;, # Frequency to regenerate data profiles when the schema is modified. Defaults to monthly.
+                &quot;types&quot;: [ # The types of schema modifications to consider. Defaults to NEW_COLUMNS.
+                  &quot;A String&quot;,
+                ],
+              },
+            },
+          },
           &quot;bigQueryTarget&quot;: { # Target used to match against for discovery with BigQuery tables # BigQuery target for Discovery. The first target to match a table will be the one applied.
             &quot;cadence&quot;: { # What must take place for a profile to be updated and how frequently it should occur. New tables are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New tables that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
               &quot;inspectTemplateModifiedCadence&quot;: { # The cadence at which to update data profiles when the inspection rules defined by the `InspectTemplate` change. # Governs when to update data profiles when the inspection rules defined by the `InspectTemplate` change. If not set, changing the template will not cause a data profile to update.
@@ -381,6 +427,7 @@ Returns:
                 &quot;includeRegexes&quot;: { # A collection of regular expressions to determine what database resources to match against. # A collection of regular expressions to match a database resource against.
                   &quot;patterns&quot;: [ # A group of regular expression patterns to match against one or more database resources. Maximum of 100 entries. The sum of all regular expression&#x27;s length can&#x27;t exceed 10 KiB.
                     { # A pattern to match against one or more database resources. At least one pattern must be specified. Regular expressions use RE2 [syntax](https://github.com/google/re2/wiki/Syntax); a guide can be found under the google/re2 repository on GitHub.
+                      &quot;clusterRegex&quot;: &quot;A String&quot;, # Regular expression to test the cluster name against. If empty, all clusters match.
                       &quot;databaseRegex&quot;: &quot;A String&quot;, # Regex to test the database name against. If empty, all databases match.
                       &quot;databaseResourceNameRegex&quot;: &quot;A String&quot;, # Regex to test the database resource&#x27;s name against. An example of a database resource name is a table&#x27;s name. Other database resource names like view names could be included in the future. If empty, all database resources match.
                       &quot;instanceRegex&quot;: &quot;A String&quot;, # Regex to test the instance name against. If empty, all instances match.
@@ -474,7 +521,7 @@ Returns:
               &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a resource must be before Cloud DLP can profile it. Value must be 1 hour or greater.
             },
             &quot;dataSourceType&quot;: { # Message used to identify the type of resource being profiled. # Required. The type of data profiles generated by this discovery target. Supported values are: * aws/s3/bucket
-              &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/gcs/bucket
+              &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/alloydb/table * google/gcs/bucket
             },
             &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for resources that match this filter.
             },
@@ -513,15 +560,15 @@ Returns:
           },
           &quot;secretsTarget&quot;: { # Discovery target for credentials and secrets in cloud resource metadata. This target does not include any filtering or frequency controls. Cloud DLP will scan cloud resource metadata for secrets daily. No inspect template should be included in the discovery config for a security benchmarks scan. Instead, the built-in list of secrets and credentials infoTypes will be used (see https://docs.cloud.google.com/sensitive-data-protection/docs/infotypes-reference#credentials_and_secrets). Credentials and secrets discovered will be reported as vulnerabilities to Security Command Center. # Discovery target that looks for credentials and secrets stored in cloud resource metadata and reports them as vulnerabilities to Security Command Center. Only one target of this type is allowed.
           },
-          &quot;vertexDatasetTarget&quot;: { # Target used to match against for discovery with Vertex AI datasets. # Vertex AI dataset target for Discovery. The first target to match a dataset will be the one applied. Note that discovery for Vertex AI can incur Cloud Storage Class B operation charges for storage.objects.get operations and retrieval fees. For more information, see [Cloud Storage pricing](https://cloud.google.com/storage/pricing#price-tables). Note that discovery for Vertex AI dataset will not be able to scan images unless DiscoveryConfig.processing_location.image_fallback_location has multi_region_processing or global_processing configured.
+          &quot;vertexDatasetTarget&quot;: { # Target used to match against for discovery for managed datasets in Gemini. # Discovery target for [managed datasets in Gemini](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/datasets/overview) (also called _managed datasets_). The first target to match a dataset is the one applied. Discovery for managed datasets can incur Cloud Storage Class B operation charges for storage.objects.get operations and retrieval fees. For more information, see [Cloud Storage pricing](https://cloud.google.com/storage/pricing#price-tables). Discovery for managed datasets can&#x27;t scan images unless DiscoveryConfig.processing_location.image_fallback_location has multi_region_processing or global_processing configured.
             &quot;conditions&quot;: { # Requirements that must be true before a dataset is profiled for the first time. # In addition to matching the filter, these conditions must be true before a profile is generated.
-              &quot;createdAfter&quot;: &quot;A String&quot;, # Vertex AI dataset must have been created after this date. Used to avoid backfilling.
-              &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a Vertex AI dataset must have. If set, the value must be 1 hour or greater.
+              &quot;createdAfter&quot;: &quot;A String&quot;, # The managed dataset must have been created after this date. Used to avoid backfilling.
+              &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a managed dataset must have. If set, the value must be 1 hour or greater.
             },
             &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for datasets that match this filter.
             },
             &quot;filter&quot;: { # Determines what datasets will have profiles generated within an organization or project. Includes the ability to filter by regular expression patterns on project ID or dataset regex. # Required. The datasets the discovery cadence applies to. The first target with a matching filter will be the one to apply to a dataset.
-              &quot;collection&quot;: { # Match dataset resources using regex filters. # A specific set of Vertex AI datasets for this filter to apply to.
+              &quot;collection&quot;: { # Match dataset resources using regex filters. # A specific set of managed datasets for this filter to apply to.
                 &quot;vertexDatasetRegexes&quot;: { # A collection of regular expressions to determine what datasets to match against. # The regex used to filter dataset resources.
                   &quot;patterns&quot;: [ # Required. The group of regular expression patterns to match against one or more datasets. Maximum of 100 entries. The sum of the lengths of all regular expressions can&#x27;t exceed 10 KiB.
                     { # A pattern to match against one or more dataset resources.
@@ -532,8 +579,8 @@ Returns:
               },
               &quot;others&quot;: { # Match discovery resources not covered by any other filter. # Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
               },
-              &quot;vertexDatasetResourceReference&quot;: { # Identifies a single Vertex AI resource. Only datasets are supported. # The dataset resource to scan. Targets including this can only include one target (the target with this dataset resource reference).
-                &quot;datasetResourceName&quot;: &quot;A String&quot;, # Required. The name of the Vertex AI resource. If set within a project-level configuration, the specified resource must be within the project. Examples: * `projects/{project}/locations/{location}/datasets/{dataset}`
+              &quot;vertexDatasetResourceReference&quot;: { # Identifies a single Gemini platform resource. Only datasets are supported. # The dataset resource to scan. Targets including this can only include one target (the target with this dataset resource reference).
+                &quot;datasetResourceName&quot;: &quot;A String&quot;, # Required. The name of the Gemini platform resource. If set within a project-level configuration, the specified resource must be within the project. Examples: * `projects/{project}/locations/{location}/datasets/{dataset}`
               },
             },
             &quot;generationCadence&quot;: { # How often existing datasets should have their profiles refreshed. New datasets are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New datasets that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
@@ -809,8 +856,12 @@ Returns:
     &quot;score&quot;: &quot;A String&quot;, # The score applied to the resource.
   },
   &quot;dataSourceType&quot;: { # Message used to identify the type of resource being profiled. # The resource type that was profiled.
-    &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/gcs/bucket
+    &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/alloydb/table * google/gcs/bucket
   },
+  &quot;dataStorageLocations&quot;: [ # For resources that have multiple storage locations, these are those regions. This will always include the processing location.
+    &quot;A String&quot;,
+  ],
+  &quot;databaseId&quot;: &quot;A String&quot;, # The name of the database containing the table, if the resource profiled is contained within a database.
   &quot;datasetId&quot;: &quot;A String&quot;, # If the resource is BigQuery, the dataset ID.
   &quot;datasetLocation&quot;: &quot;A String&quot;, # If supported, the location where the dataset&#x27;s data is stored. See https://docs.cloud.google.com/bigquery/docs/locations for supported locations.
   &quot;datasetProjectId&quot;: &quot;A String&quot;, # The Google Cloud project ID that owns the resource.
@@ -868,7 +919,7 @@ Returns:
   },
   &quot;projectDataProfile&quot;: &quot;A String&quot;, # The resource name of the project data profile for this table.
   &quot;relatedResources&quot;: [ # Resources related to this profile.
-    { # A related resource. Examples: * The source BigQuery table for a Vertex AI dataset. * The source Cloud Storage bucket for a Vertex AI dataset.
+    { # A related resource. Examples: * The source BigQuery table for a managed dataset. * The source Cloud Storage bucket for a managed dataset.
       &quot;fullResource&quot;: &quot;A String&quot;, # The full resource name of the related resource.
     },
   ],
@@ -883,13 +934,14 @@ Returns:
     &quot;tableId&quot;: &quot;A String&quot;, # Name of the table.
   },
   &quot;scannedColumnCount&quot;: &quot;A String&quot;, # The number of columns profiled in the table.
+  &quot;schemaId&quot;: &quot;A String&quot;, # The name of the schema containing the table, if the resource profiled is contained within a schema, as, for example, with Cloud SQL.
   &quot;sensitivityScore&quot;: { # Score is calculated from of all elements in the data profile. A higher level means the data is more sensitive. # The sensitivity score of this table.
     &quot;score&quot;: &quot;A String&quot;, # The sensitivity score applied to the resource.
   },
   &quot;state&quot;: &quot;A String&quot;, # State of a profile. This will always be set to DONE when the table data profile is written to another service like BigQuery or Pub/Sub.
   &quot;tableId&quot;: &quot;A String&quot;, # The table ID.
   &quot;tableSizeBytes&quot;: &quot;A String&quot;, # The size of the table when the profile was generated.
-  &quot;tags&quot;: [ # The tags attached to the table, including any tags attached during profiling. Because tags are attached to Cloud SQL instances rather than Cloud SQL tables, this field is empty for Cloud SQL table profiles.
+  &quot;tags&quot;: [ # The tags attached to the table, including any tags attached during profiling. Because tags are attached to Cloud SQL instances and AlloyDB clusters rather than individual tables, this field is empty for Cloud SQL and AlloyDB table profiles.
     { # A tag associated with a resource.
       &quot;key&quot;: &quot;A String&quot;, # The key of a tag key-value pair. For Google Cloud resources, this is the resource name of the key, for example, &quot;tagKeys/123456&quot;.
       &quot;namespacedTagValue&quot;: &quot;A String&quot;, # The namespaced name for the tag value to attach to Google Cloud resources. Must be in the format `{parent_id}/{tag_key_short_name}/{short_name}`, for example, &quot;123456/environment/prod&quot; for an organization parent, or &quot;my-project/environment/prod&quot; for a project parent. This is only set for Google Cloud resources.
@@ -921,6 +973,7 @@ Returns:
   &quot;nextPageToken&quot;: &quot;A String&quot;, # The next page token.
   &quot;tableDataProfiles&quot;: [ # List of data profiles.
     { # The profile for a scanned table.
+      &quot;cluster&quot;: &quot;A String&quot;, # The name of the cluster containing the table, if the resource profiled is contained within a cluster. For example, if an AlloyDB table was profiled, the value of this field is the name of the [AlloyDB cluster](https://docs.cloud.google.com/alloydb/docs/overview#clusters) that contains the table.
       &quot;configSnapshot&quot;: { # Snapshot of the configurations used to generate the profile. # The snapshot of the configurations used to generate the profile.
         &quot;dataProfileJob&quot;: { # Configuration for setting up a job to scan resources for profile generation. Only one data profile configuration may exist per organization, folder, or project. The generated data profiles are retained according to the [data retention policy] (https://docs.cloud.google.com/sensitive-data-protection/docs/data-profiles#retention). # A copy of the configuration used to generate this profile. This is deprecated, and the DiscoveryConfig field is preferred moving forward. DataProfileJobConfig will still be written here for Discovery in BigQuery for backwards compatibility, but will not be updated with new fields, while DiscoveryConfig will.
           &quot;dataProfileActions&quot;: [ # Actions to execute at the completion of the job.
@@ -1086,7 +1139,7 @@ Returns:
               &quot;allAssetInventoryAssets&quot;: True or False, # All AWS assets stored in Asset Inventory that didn&#x27;t match other AWS discovery configs.
             },
           },
-          &quot;processingLocation&quot;: { # Configure processing location for discovery and inspection. For example, image OCR is only provided in limited regions but configuring ProcessingLocation will redirect OCR to a location where OCR is provided. # Optional. Processing location configuration. Vertex AI dataset scanning will set processing_location.image_fallback_type to MultiRegionProcessing by default.
+          &quot;processingLocation&quot;: { # Configure processing location for discovery and inspection. For example, image OCR is only provided in limited regions but configuring ProcessingLocation will redirect OCR to a location where OCR is provided. # Optional. Processing location configuration. Scanning managed datasets in Gemini will set processing_location.image_fallback_type to MultiRegionProcessing by default.
             &quot;documentFallbackLocation&quot;: { # Configure document processing to fall back to any of the following processing options if document processing is unavailable in the original request location. # Document processing falls back using this configuration.
               &quot;globalProcessing&quot;: { # Processing occurs in the global region. # Processing occurs in the global region.
               },
@@ -1103,6 +1156,51 @@ Returns:
           &quot;status&quot;: &quot;A String&quot;, # Required. A status for this configuration.
           &quot;targets&quot;: [ # Target to match against for determining what to scan and how frequently.
             { # Target used to match against for Discovery.
+              &quot;alloydbTarget&quot;: { # Target used to match against for discovery with AlloyDB tables. # AlloyDB target for Discovery. The first target to match a table will be the one applied.
+                &quot;conditions&quot;: { # Requirements that must be true before a table is profiled for the first time. # In addition to matching the filter, these conditions must be true before a profile is generated.
+                  &quot;types&quot;: [ # Data profiles will only be generated for the database resource types specified in this field. If not specified, defaults to [DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES].
+                    &quot;A String&quot;,
+                  ],
+                },
+                &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for database resources that match this filter.
+                },
+                &quot;filter&quot;: { # Determines what tables will have profiles generated within an organization or project. Includes the ability to filter by regular expression patterns on project ID, cluster, database, and database resource name. # Required. The tables the discovery cadence applies to. The first target with a matching filter will be the one to apply to a table.
+                  &quot;collection&quot;: { # Match database resources using regex filters. Examples of database resources are tables, views, and stored procedures. # A specific set of database resources for this filter to apply to.
+                    &quot;includeRegexes&quot;: { # A collection of regular expressions to determine what database resources to match against. # A collection of regular expressions to match a database resource against.
+                      &quot;patterns&quot;: [ # A group of regular expression patterns to match against one or more database resources. Maximum of 100 entries. The sum of all regular expression&#x27;s length can&#x27;t exceed 10 KiB.
+                        { # A pattern to match against one or more database resources. At least one pattern must be specified. Regular expressions use RE2 [syntax](https://github.com/google/re2/wiki/Syntax); a guide can be found under the google/re2 repository on GitHub.
+                          &quot;clusterRegex&quot;: &quot;A String&quot;, # Regular expression to test the cluster name against. If empty, all clusters match.
+                          &quot;databaseRegex&quot;: &quot;A String&quot;, # Regex to test the database name against. If empty, all databases match.
+                          &quot;databaseResourceNameRegex&quot;: &quot;A String&quot;, # Regex to test the database resource&#x27;s name against. An example of a database resource name is a table&#x27;s name. Other database resource names like view names could be included in the future. If empty, all database resources match.
+                          &quot;instanceRegex&quot;: &quot;A String&quot;, # Regex to test the instance name against. If empty, all instances match.
+                          &quot;projectIdRegex&quot;: &quot;A String&quot;, # For organizations, if unset, will match all projects. Has no effect for configurations created within a project.
+                        },
+                      ],
+                    },
+                  },
+                  &quot;databaseResourceReference&quot;: { # Identifies a single database resource within AlloyDB. # The database resource to scan. Targets including this can only include one target (the target with this database resource reference).
+                    &quot;cluster&quot;: &quot;A String&quot;, # Required. The cluster where this resource is located.
+                    &quot;clusterLocation&quot;: &quot;A String&quot;, # Required. The location of the cluster, for example, &quot;us-central1&quot;.
+                    &quot;database&quot;: &quot;A String&quot;, # Required. Name of a database within the cluster.
+                    &quot;databaseResource&quot;: &quot;A String&quot;, # Required. Name of a database resource, for example, a table within the database, in the format `.`.
+                    &quot;projectId&quot;: &quot;A String&quot;, # Required. If within a project-level config, then this must match the config&#x27;s project ID.
+                  },
+                  &quot;others&quot;: { # Match database resources not covered by any other filter. # Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
+                  },
+                },
+                &quot;generationCadence&quot;: { # How often existing tables should have their profiles refreshed. New tables are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New tables that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
+                  &quot;inspectTemplateModifiedCadence&quot;: { # The cadence at which to update data profiles when the inspection rules defined by the `InspectTemplate` change. # Governs when to update data profiles when the inspection rules defined by the `InspectTemplate` change. If not set, changing the template will not cause a data profile to update.
+                    &quot;frequency&quot;: &quot;A String&quot;, # How frequently data profiles can be updated when the template is modified. Defaults to never.
+                  },
+                  &quot;refreshFrequency&quot;: &quot;A String&quot;, # Data changes (non-schema changes) in AlloyDB tables can&#x27;t trigger reprofiling. If you set this field, profiles are refreshed at this frequency regardless of whether the underlying tables have changed. Defaults to never.
+                  &quot;schemaModifiedCadence&quot;: { # How frequently to modify the profile when the table&#x27;s schema is modified. # When to reprofile if the schema has changed.
+                    &quot;frequency&quot;: &quot;A String&quot;, # Frequency to regenerate data profiles when the schema is modified. Defaults to monthly.
+                    &quot;types&quot;: [ # The types of schema modifications to consider. Defaults to NEW_COLUMNS.
+                      &quot;A String&quot;,
+                    ],
+                  },
+                },
+              },
               &quot;bigQueryTarget&quot;: { # Target used to match against for discovery with BigQuery tables # BigQuery target for Discovery. The first target to match a table will be the one applied.
                 &quot;cadence&quot;: { # What must take place for a profile to be updated and how frequently it should occur. New tables are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New tables that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
                   &quot;inspectTemplateModifiedCadence&quot;: { # The cadence at which to update data profiles when the inspection rules defined by the `InspectTemplate` change. # Governs when to update data profiles when the inspection rules defined by the `InspectTemplate` change. If not set, changing the template will not cause a data profile to update.
@@ -1174,6 +1272,7 @@ Returns:
                     &quot;includeRegexes&quot;: { # A collection of regular expressions to determine what database resources to match against. # A collection of regular expressions to match a database resource against.
                       &quot;patterns&quot;: [ # A group of regular expression patterns to match against one or more database resources. Maximum of 100 entries. The sum of all regular expression&#x27;s length can&#x27;t exceed 10 KiB.
                         { # A pattern to match against one or more database resources. At least one pattern must be specified. Regular expressions use RE2 [syntax](https://github.com/google/re2/wiki/Syntax); a guide can be found under the google/re2 repository on GitHub.
+                          &quot;clusterRegex&quot;: &quot;A String&quot;, # Regular expression to test the cluster name against. If empty, all clusters match.
                           &quot;databaseRegex&quot;: &quot;A String&quot;, # Regex to test the database name against. If empty, all databases match.
                           &quot;databaseResourceNameRegex&quot;: &quot;A String&quot;, # Regex to test the database resource&#x27;s name against. An example of a database resource name is a table&#x27;s name. Other database resource names like view names could be included in the future. If empty, all database resources match.
                           &quot;instanceRegex&quot;: &quot;A String&quot;, # Regex to test the instance name against. If empty, all instances match.
@@ -1267,7 +1366,7 @@ Returns:
                   &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a resource must be before Cloud DLP can profile it. Value must be 1 hour or greater.
                 },
                 &quot;dataSourceType&quot;: { # Message used to identify the type of resource being profiled. # Required. The type of data profiles generated by this discovery target. Supported values are: * aws/s3/bucket
-                  &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/gcs/bucket
+                  &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/alloydb/table * google/gcs/bucket
                 },
                 &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for resources that match this filter.
                 },
@@ -1306,15 +1405,15 @@ Returns:
               },
               &quot;secretsTarget&quot;: { # Discovery target for credentials and secrets in cloud resource metadata. This target does not include any filtering or frequency controls. Cloud DLP will scan cloud resource metadata for secrets daily. No inspect template should be included in the discovery config for a security benchmarks scan. Instead, the built-in list of secrets and credentials infoTypes will be used (see https://docs.cloud.google.com/sensitive-data-protection/docs/infotypes-reference#credentials_and_secrets). Credentials and secrets discovered will be reported as vulnerabilities to Security Command Center. # Discovery target that looks for credentials and secrets stored in cloud resource metadata and reports them as vulnerabilities to Security Command Center. Only one target of this type is allowed.
               },
-              &quot;vertexDatasetTarget&quot;: { # Target used to match against for discovery with Vertex AI datasets. # Vertex AI dataset target for Discovery. The first target to match a dataset will be the one applied. Note that discovery for Vertex AI can incur Cloud Storage Class B operation charges for storage.objects.get operations and retrieval fees. For more information, see [Cloud Storage pricing](https://cloud.google.com/storage/pricing#price-tables). Note that discovery for Vertex AI dataset will not be able to scan images unless DiscoveryConfig.processing_location.image_fallback_location has multi_region_processing or global_processing configured.
+              &quot;vertexDatasetTarget&quot;: { # Target used to match against for discovery for managed datasets in Gemini. # Discovery target for [managed datasets in Gemini](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/datasets/overview) (also called _managed datasets_). The first target to match a dataset is the one applied. Discovery for managed datasets can incur Cloud Storage Class B operation charges for storage.objects.get operations and retrieval fees. For more information, see [Cloud Storage pricing](https://cloud.google.com/storage/pricing#price-tables). Discovery for managed datasets can&#x27;t scan images unless DiscoveryConfig.processing_location.image_fallback_location has multi_region_processing or global_processing configured.
                 &quot;conditions&quot;: { # Requirements that must be true before a dataset is profiled for the first time. # In addition to matching the filter, these conditions must be true before a profile is generated.
-                  &quot;createdAfter&quot;: &quot;A String&quot;, # Vertex AI dataset must have been created after this date. Used to avoid backfilling.
-                  &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a Vertex AI dataset must have. If set, the value must be 1 hour or greater.
+                  &quot;createdAfter&quot;: &quot;A String&quot;, # The managed dataset must have been created after this date. Used to avoid backfilling.
+                  &quot;minAge&quot;: &quot;A String&quot;, # Minimum age a managed dataset must have. If set, the value must be 1 hour or greater.
                 },
                 &quot;disabled&quot;: { # Do not profile the tables. # Disable profiling for datasets that match this filter.
                 },
                 &quot;filter&quot;: { # Determines what datasets will have profiles generated within an organization or project. Includes the ability to filter by regular expression patterns on project ID or dataset regex. # Required. The datasets the discovery cadence applies to. The first target with a matching filter will be the one to apply to a dataset.
-                  &quot;collection&quot;: { # Match dataset resources using regex filters. # A specific set of Vertex AI datasets for this filter to apply to.
+                  &quot;collection&quot;: { # Match dataset resources using regex filters. # A specific set of managed datasets for this filter to apply to.
                     &quot;vertexDatasetRegexes&quot;: { # A collection of regular expressions to determine what datasets to match against. # The regex used to filter dataset resources.
                       &quot;patterns&quot;: [ # Required. The group of regular expression patterns to match against one or more datasets. Maximum of 100 entries. The sum of the lengths of all regular expressions can&#x27;t exceed 10 KiB.
                         { # A pattern to match against one or more dataset resources.
@@ -1325,8 +1424,8 @@ Returns:
                   },
                   &quot;others&quot;: { # Match discovery resources not covered by any other filter. # Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
                   },
-                  &quot;vertexDatasetResourceReference&quot;: { # Identifies a single Vertex AI resource. Only datasets are supported. # The dataset resource to scan. Targets including this can only include one target (the target with this dataset resource reference).
-                    &quot;datasetResourceName&quot;: &quot;A String&quot;, # Required. The name of the Vertex AI resource. If set within a project-level configuration, the specified resource must be within the project. Examples: * `projects/{project}/locations/{location}/datasets/{dataset}`
+                  &quot;vertexDatasetResourceReference&quot;: { # Identifies a single Gemini platform resource. Only datasets are supported. # The dataset resource to scan. Targets including this can only include one target (the target with this dataset resource reference).
+                    &quot;datasetResourceName&quot;: &quot;A String&quot;, # Required. The name of the Gemini platform resource. If set within a project-level configuration, the specified resource must be within the project. Examples: * `projects/{project}/locations/{location}/datasets/{dataset}`
                   },
                 },
                 &quot;generationCadence&quot;: { # How often existing datasets should have their profiles refreshed. New datasets are scanned as quickly as possible depending on system capacity. # How often and when to update profiles. New datasets that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
@@ -1602,8 +1701,12 @@ Returns:
         &quot;score&quot;: &quot;A String&quot;, # The score applied to the resource.
       },
       &quot;dataSourceType&quot;: { # Message used to identify the type of resource being profiled. # The resource type that was profiled.
-        &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/gcs/bucket
+        &quot;dataSource&quot;: &quot;A String&quot;, # A string that identifies the type of resource being profiled. Current values: * google/bigquery/table * google/project * google/sql/table * google/alloydb/table * google/gcs/bucket
       },
+      &quot;dataStorageLocations&quot;: [ # For resources that have multiple storage locations, these are those regions. This will always include the processing location.
+        &quot;A String&quot;,
+      ],
+      &quot;databaseId&quot;: &quot;A String&quot;, # The name of the database containing the table, if the resource profiled is contained within a database.
       &quot;datasetId&quot;: &quot;A String&quot;, # If the resource is BigQuery, the dataset ID.
       &quot;datasetLocation&quot;: &quot;A String&quot;, # If supported, the location where the dataset&#x27;s data is stored. See https://docs.cloud.google.com/bigquery/docs/locations for supported locations.
       &quot;datasetProjectId&quot;: &quot;A String&quot;, # The Google Cloud project ID that owns the resource.
@@ -1661,7 +1764,7 @@ Returns:
       },
       &quot;projectDataProfile&quot;: &quot;A String&quot;, # The resource name of the project data profile for this table.
       &quot;relatedResources&quot;: [ # Resources related to this profile.
-        { # A related resource. Examples: * The source BigQuery table for a Vertex AI dataset. * The source Cloud Storage bucket for a Vertex AI dataset.
+        { # A related resource. Examples: * The source BigQuery table for a managed dataset. * The source Cloud Storage bucket for a managed dataset.
           &quot;fullResource&quot;: &quot;A String&quot;, # The full resource name of the related resource.
         },
       ],
@@ -1676,13 +1779,14 @@ Returns:
         &quot;tableId&quot;: &quot;A String&quot;, # Name of the table.
       },
       &quot;scannedColumnCount&quot;: &quot;A String&quot;, # The number of columns profiled in the table.
+      &quot;schemaId&quot;: &quot;A String&quot;, # The name of the schema containing the table, if the resource profiled is contained within a schema, as, for example, with Cloud SQL.
       &quot;sensitivityScore&quot;: { # Score is calculated from of all elements in the data profile. A higher level means the data is more sensitive. # The sensitivity score of this table.
         &quot;score&quot;: &quot;A String&quot;, # The sensitivity score applied to the resource.
       },
       &quot;state&quot;: &quot;A String&quot;, # State of a profile. This will always be set to DONE when the table data profile is written to another service like BigQuery or Pub/Sub.
       &quot;tableId&quot;: &quot;A String&quot;, # The table ID.
       &quot;tableSizeBytes&quot;: &quot;A String&quot;, # The size of the table when the profile was generated.
-      &quot;tags&quot;: [ # The tags attached to the table, including any tags attached during profiling. Because tags are attached to Cloud SQL instances rather than Cloud SQL tables, this field is empty for Cloud SQL table profiles.
+      &quot;tags&quot;: [ # The tags attached to the table, including any tags attached during profiling. Because tags are attached to Cloud SQL instances and AlloyDB clusters rather than individual tables, this field is empty for Cloud SQL and AlloyDB table profiles.
         { # A tag associated with a resource.
           &quot;key&quot;: &quot;A String&quot;, # The key of a tag key-value pair. For Google Cloud resources, this is the resource name of the key, for example, &quot;tagKeys/123456&quot;.
           &quot;namespacedTagValue&quot;: &quot;A String&quot;, # The namespaced name for the tag value to attach to Google Cloud resources. Must be in the format `{parent_id}/{tag_key_short_name}/{short_name}`, for example, &quot;123456/environment/prod&quot; for an organization parent, or &quot;my-project/environment/prod&quot; for a project parent. This is only set for Google Cloud resources.
