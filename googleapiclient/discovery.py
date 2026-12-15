@@ -847,13 +847,15 @@ def _fix_up_parameters(method_desc, root_desc, http_method, schema):
     """
     parameters = method_desc.setdefault("parameters", {})
 
-    # Add in the parameters common to all methods.
+    # Add in the parameters common to all methods. A parameter the method
+    # declares itself is the more specific definition and keeps its own
+    # 'location', 'pattern', 'enum' and 'required' entries.
     for name, description in root_desc.get("parameters", {}).items():
-        parameters[name] = description
+        parameters.setdefault(name, description)
 
     # Add in undocumented query parameters.
     for name in STACK_QUERY_PARAMETERS:
-        parameters[name] = STACK_QUERY_PARAMETER_DEFAULT_VALUE.copy()
+        parameters.setdefault(name, STACK_QUERY_PARAMETER_DEFAULT_VALUE.copy())
 
     # Add 'body' (our own reserved word) to parameters if the method supports
     # a request payload.
