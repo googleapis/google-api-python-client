@@ -101,7 +101,7 @@ h1, h2, h3 {
   <pre>Adds a file, folder or site stored in Google Drive, OneDrive, SharePoint or another third-party store as an artifact. The service persists `link_json_metadata` to Cloud Storage as a JSON metadata reference (a `.link.json` file), and links it to a parent resource: a task, named by `task`, or a collaborative project, named by `collaborative_project`. This method is idempotent with respect to the linked entity, identified by `link_json_metadata.provider` and `link_json_metadata.source_artifact_id`, or `link_json_metadata.uri` when `source_artifact_id` is unset: adding an entity that the parent already has does not add another artifact, and returns the same `artifact_id`.
 
 Args:
-  task: string, Optional. The task to link the file to. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} Exactly one of `task` and `collaborative_project` must be set. (required)
+  task: string, Optional. The task to link the file to. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) Exactly one of `task` and `collaborative_project` must be set. (required)
   body: object, The request body.
     The object takes the form of:
 
@@ -117,7 +117,7 @@ Args:
     &quot;updateTime&quot;: &quot;A String&quot;, # Output only. Last modification time of the link file at `path`, as `ArtifactService.ListWorkspaceArtifacts` read it. Not part of a link file. It is what tells two listings of one entity apart after the entity was updated in place. Such an update leaves every other field alone -- the entity keeps its `uri` and its `source_artifact_id`, so the link file keeps its name -- and it leaves the link file&#x27;s bytes alone too, because a link file records WHICH entity is linked and not what state that entity is in. The time the file was rewritten is the only thing that moves.
     &quot;uri&quot;: &quot;A String&quot;, # Required. URI of the entity, e.g. &quot;https://drive.google.com/file/d/FILE_ID/view&quot;. At most 2048 characters.
   },
-  &quot;task&quot;: &quot;A String&quot;, # Optional. The task to link the file to. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} Exactly one of `task` and `collaborative_project` must be set.
+  &quot;task&quot;: &quot;A String&quot;, # Optional. The task to link the file to. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) Exactly one of `task` and `collaborative_project` must be set.
 }
 
   x__xgafv: string, V1 error format.
@@ -143,7 +143,7 @@ Returns:
   <pre>Lists the files and directories in a task&#x27;s workspace. By default only the immediate children of `path` are returned; set `recursive` to descend into subdirectories. Entries that match `filter` are returned in breadth-first order. While the task&#x27;s sandbox is running, paths it writes locally are read from the sandbox so the listing reflects files not yet synced to storage; otherwise they are read from storage. Which one served a request is not visible to the caller.
 
 Args:
-  parent: string, Required. The task or collaborative project whose workspace to list. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
+  parent: string, Required. The task or collaborative project whose workspace to list. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task}, projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
   filter: string, Optional. An AIP-160 filter expression that entries must match, e.g. `type = FILE AND mime_type = &quot;image/*&quot;`. Empty matches every entry. Supported fields: * `type` -- `FILE` or `DIRECTORY` (see `TaskArtifactFile.Type`), case-sensitive. * `mime_type` -- a media type in double quotes, e.g. `&quot;text/csv&quot;`. `*` is a wildcard, so `&quot;image/*&quot;` matches every image type. Directories have an empty `mime_type`. Comparisons use `=` or `!=` and combine with `AND`, `OR`, `NOT` (or `-`) and parentheses. A filter that is not valid AIP-160, or that uses another field or operator, is rejected with `INVALID_ARGUMENT`. The filter selects which entries are returned, not which directories are walked: with `recursive`, `type = FILE` still returns the files in subdirectories.
   includeHidden: boolean, Optional. If `true`, also lists hidden entries, as `ls -a` does: files and directories whose own name starts with `.`, such as `/workspace/.mcp_apps`. With `recursive`, hidden directories are then descended into like any other. If `false` (the default), hidden entries are omitted and, with `recursive`, hidden directories are not descended into. A hidden directory named by `path` itself, e.g. `/workspace/.mcp_apps`, is still listed; only hidden entries below it are omitted. Hidden directories hold the agent runtime&#x27;s own state, e.g. `/workspace/.gemini/` (tool outputs, generated artifacts), which can be large. Prefer naming the hidden directory you need in `path` over a `recursive` listing of `/workspace` with `include_hidden`. `deliverables/manifest.json` is never listed, whatever this field says: the link files beside it already list what it names.
   pageSize: integer, Optional. The maximum number of entries to return. The service may return fewer than this value, including none on a page that is not the last. If unspecified or 0, at most 100 are returned. The maximum is 1000; values above 1000 are coerced to 1000. A negative value is rejected with `INVALID_ARGUMENT`.
@@ -203,12 +203,12 @@ Returns:
   <pre>Moves a file, including a `.link.json` link, from `path` in a task&#x27;s workspace to `destination_path` in `destination_parent`&#x27;s workspace.
 
 Args:
-  parent: string, Required. The task whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} (required)
+  parent: string, Required. The task whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) (required)
   body: object, The request body.
     The object takes the form of:
 
 { # Request for ArtifactService.MoveArtifact.
-  &quot;destinationParent&quot;: &quot;A String&quot;, # Required. The task or collaborative project to move the file into, in the same project and location as `parent`. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project}
+  &quot;destinationParent&quot;: &quot;A String&quot;, # Required. The task or collaborative project to move the file into, in the same project and location as `parent`. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task}, projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project}
   &quot;destinationPath&quot;: &quot;A String&quot;, # Required. Absolute path for the file in `destination_parent`&#x27;s workspace: under `/workspace/project/` for a collaborative project, and not under it for a task. Fails with `ALREADY_EXISTS` if a file is already there.
   &quot;path&quot;: &quot;A String&quot;, # Required. Absolute path of the file in the task&#x27;s workspace, e.g. `/workspace/deliverables/report.md`.
 }
@@ -230,7 +230,7 @@ Returns:
   <pre>Returns a file converted for a preview, such as a PDF of a .pptx. A server-streaming RPC. The response body is the converted file&#x27;s bytes, with its media type as the `Content-Type`. The server converts the file as it is stored now, on every call, and stores nothing. A PDF asked for as a PDF is returned as stored. Fails with `INVALID_ARGUMENT` or `FAILED_PRECONDITION` when the file cannot be converted (an unsupported format, too large, or unreadable), with `DEADLINE_EXCEEDED` when the conversion takes too long, and with `UNAVAILABLE` when conversion is busy or not available; the last two may succeed on a retry.
 
 Args:
-  parent: string, Required. The task or collaborative project whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
+  parent: string, Required. The task or collaborative project whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task}, projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
   outputMimeType: string, Required. The media type to convert the file to: * `application/pdf`: the file as a PDF, e.g. of a .docx, .pptx or .xlsx. * `application/json`: a spreadsheet, e.g. a .xlsx or .csv, as JSON describing its sheets and cells, from which a client draws the workbook as a grid.
   path: string, Required. Absolute path of a file in the task&#x27;s workspace, e.g. `/workspace/report.pptx`, or, for a collaborative project, under `/workspace/project`, e.g. `/workspace/project/report.pptx`. Must be under `/workspace`, at most 1024 characters, and not contain a `..` segment. Accepts `TaskArtifactFile.path` as-is.
   x__xgafv: string, V1 error format.
@@ -257,7 +257,7 @@ Returns:
   <pre>Deletes a file from a task&#x27;s workspace. `path` must be an absolute path to a file in the task&#x27;s workspace, under `/workspace/`, e.g. `/workspace/userdata/input.csv`. A path outside `/workspace/`, including a relative path, or a path with a `..` segment fails with `INVALID_ARGUMENT`. A directory path, or a task in a terminal state, fails with `FAILED_PRECONDITION`. A missing file fails with `NOT_FOUND` unless `allow_missing` is `true`, in which case the call succeeds and changes nothing.
 
 Args:
-  parent: string, Required. The task or collaborative project whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task} or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
+  parent: string, Required. The task or collaborative project whose workspace holds the file. Format: projects/{project}/locations/{location}/agents/{agent}/tasks/{task}, projects/{project}/locations/{location}/agents/{agent}/interactions/{interaction} (the task with the same ID) or projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project} (required)
   body: object, The request body.
     The object takes the form of:
 
