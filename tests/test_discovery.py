@@ -844,11 +844,20 @@ class DiscoveryFromDocumentMutualTLS(unittest.TestCase):
     ADC_KEY_PATH = "adc_key_path"
     ADC_PASSPHRASE = "adc_passphrase"
 
-    def check_http_client_cert(self, resource, has_client_cert="false"):
-        if isinstance(resource._http, google_auth_httplib2.AuthorizedHttp):
-            certs = list(resource._http.http.certificates.iter(""))
-        else:
-            certs = list(resource._http.certificates.iter(""))
+    def check_http_client_cert(
+        self, resource, has_client_cert="false", expected_domain=None
+    ):
+        http_channel = (
+            resource._http.http
+            if isinstance(resource._http, google_auth_httplib2.AuthorizedHttp)
+            else resource._http
+        )
+        if expected_domain is None:
+            expected_domain = urllib.parse.urlsplit(resource._baseUrl).netloc.lower()
+        # Never attach a wildcard domain ("") that matches unrelated hosts.
+        self.assertEqual(list(http_channel.certificates.iter("")), [])
+        self.assertEqual(list(http_channel.certificates.iter("other.example.com")), [])
+        certs = list(http_channel.certificates.iter(expected_domain))
         if has_client_cert == "true":
             self.assertEqual(len(certs), 1)
             self.assertEqual(
@@ -1213,6 +1222,81 @@ class DiscoveryFromDocumentMutualTLS(unittest.TestCase):
                 self.assertIsNotNone(plus)
                 self.check_http_client_cert(plus, has_client_cert="false")
                 self.assertEqual(plus._baseUrl, base_url)
+
+    def test_mtls_client_cert_scoped_to_mtls_host(self):
+        discovery = read_datafile("plus.json")
+
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "GOOGLE_API_USE_MTLS_ENDPOINT": "auto",
+                "GOOGLE_API_USE_CLIENT_CERTIFICATE": "true",
+            },
+        ):
+            plus = build_from_document(
+                discovery,
+                credentials=self.MOCK_CREDENTIALS,
+                client_options={
+                    "client_encrypted_cert_source": self.client_encrypted_cert_source
+                },
+            )
+            self.assertEqual(plus._baseUrl, MTLS_ENDPOINT)
+            self.check_http_client_cert(
+                plus, has_client_cert="true", expected_domain="www.mtls.googleapis.com"
+            )
+            # Standard non-mTLS host must not match the mTLS certificate scope.
+            self.assertEqual(
+                list(plus._http.http.certificates.iter("www.googleapis.com")), []
+            )
+
+    def test_mtls_client_cert_scoped_to_custom_endpoint_with_port(self):
+        discovery = read_datafile("plus.json")
+
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "GOOGLE_API_USE_MTLS_ENDPOINT": "auto",
+                "GOOGLE_API_USE_CLIENT_CERTIFICATE": "true",
+            },
+        ):
+            plus = build_from_document(
+                discovery,
+                credentials=self.MOCK_CREDENTIALS,
+                client_options={
+                    "api_endpoint": "https://Custom.Example.com:8443/v1/",
+                    "client_encrypted_cert_source": self.client_encrypted_cert_source,
+                },
+            )
+            self.check_http_client_cert(
+                plus,
+                has_client_cert="true",
+                expected_domain="custom.example.com:8443",
+            )
+            self.assertEqual(
+                list(plus._http.http.certificates.iter("custom.example.com")), []
+            )
+
+    def test_mtls_client_cert_not_added_for_non_https_endpoint(self):
+        discovery = read_datafile("plus.json")
+        cert_source = mock.Mock(side_effect=self.client_encrypted_cert_source)
+
+        with mock.patch.dict(
+            "os.environ",
+            {
+                "GOOGLE_API_USE_MTLS_ENDPOINT": "auto",
+                "GOOGLE_API_USE_CLIENT_CERTIFICATE": "true",
+            },
+        ):
+            plus = build_from_document(
+                discovery,
+                credentials=self.MOCK_CREDENTIALS,
+                client_options={
+                    "api_endpoint": "http://localhost:8080/v1/",
+                    "client_encrypted_cert_source": cert_source,
+                },
+            )
+            cert_source.assert_not_called()
+            self.assertEqual(plus._http.http.certificates.credentials, [])
 
 
 class DiscoveryFromHttp(unittest.TestCase):
