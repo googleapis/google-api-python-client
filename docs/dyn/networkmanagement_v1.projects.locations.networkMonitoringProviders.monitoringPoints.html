@@ -81,8 +81,8 @@ h1, h2, h3 {
   <code><a href="#downloadInstallScript">downloadInstallScript(parent, cloudDeploymentType=None, hostname=None, monitoringPointType=None, ntpServerAddress=None, ntpServerSecondaryAddress=None, privateConnectivityEnabled=None, staticIpAddress_dnsServerAddress=None, staticIpAddress_dnsServerSecondaryAddress=None, staticIpAddress_domain=None, staticIpAddress_gatewayAddress=None, staticIpAddress_ipAddress=None, staticIpAddress_netmask=None, timeZone_id=None, timeZone_version=None, useDhcp=None, x__xgafv=None, x_password=None)</a></code></p>
 <p class="firstline">Downloads an install script for MonitoringPoints for a given network monitoring provider.</p>
 <p class="toc_element">
-  <code><a href="#downloadRecreateInstallScript">downloadRecreateInstallScript(name, hostname=None, x__xgafv=None)</a></code></p>
-<p class="firstline">Downloads an install script for a specific Container MonitoringPoint. Only MonitoringPoints whose `connection_status` isn't `ONLINE` can be recreated; otherwise, the request fails with `FAILED_PRECONDITION`.</p>
+  <code><a href="#downloadRecreateInstallScript">downloadRecreateInstallScript(name, cloudDeploymentType=None, hostname=None, privateConnectivityEnabled=None, x__xgafv=None)</a></code></p>
+<p class="firstline">Downloads an install script for recreating a specific MonitoringPoint with the same GUID. The returned file depends on how the MonitoringPoint is deployed: * Docker or Podman container: a tar.gz file with Docker Compose files. * Helm: a tar.gz file with Helm chart values files. * Compute Engine VM: a zip file with a Terraform package. * Azure VM: a zip file with an Azure Bicep package (default) or a Terraform package. * AWS EC2 instance: a zip file with an AWS CloudFormation package (default) or a Terraform package. A MonitoringPoint whose `deployment_type` is `DOCKER`, `PODMAN`, or `HELM` gets a container or Helm package, even if it runs in a cloud. Otherwise, `host.cloud_provider` (`GCP`, `Azure`, or `AWS`) determines whether it is a Compute Engine VM, Azure VM, or AWS EC2 instance. Other MonitoringPoints can't be recreated. Only MonitoringPoints whose `connection_status` isn't `ONLINE` can be recreated; otherwise, the request fails with `FAILED_PRECONDITION`. Before you deploy the recreated package, delete or stop the original container or Helm release, or delete the original VM, so that only one deployment connects with the GUID. The package of a Compute Engine VM, Azure VM, or AWS EC2 instance names its cloud resources after the hostname, which can't change.</p>
 <p class="toc_element">
   <code><a href="#downloadServerConnectConfig">downloadServerConnectConfig(parent, x__xgafv=None)</a></code></p>
 <p class="firstline">Downloads the server connect configuration for a given network monitoring provider.</p>
@@ -109,10 +109,10 @@ Args:
   parent: string, Required. Parent value for DownloadInstallScriptRequest. Format: projects/{project}/locations/{location}/networkMonitoringProviders/{network_monitoring_provider} (required)
   cloudDeploymentType: string, Optional. Specifies the deployment type for Cloud Monitoring Points. Supported values: `TERRAFORM` for `GCE_VM`; `BICEP` or `TERRAFORM` for `AZURE_VM`; and `CLOUD_FORMATION` or `TERRAFORM` for `AWS_EC2`. If unspecified, defaults to `TERRAFORM`, `BICEP`, and `CLOUD_FORMATION`, respectively. Leave it unspecified for other types.
     Allowed values
-      CLOUD_DEPLOYMENT_TYPE_UNSPECIFIED - Default value. If unspecified, defaults to `TERRAFORM` for `GCE_VM`, `BICEP` for `AZURE_VM`, and `CLOUD_FORMATION` for `AWS_EC2`.
-      TERRAFORM - Deploys using Terraform. Supported only for `GCE_VM`, `AZURE_VM`, and `AWS_EC2` deployments.
-      CLOUD_FORMATION - Deploys using AWS CloudFormation. Supported only for `AWS_EC2` deployments.
-      BICEP - Deploys using Azure Bicep. Supported only for `AZURE_VM` deployments.
+      CLOUD_DEPLOYMENT_TYPE_UNSPECIFIED - Default value. If unspecified, defaults to `TERRAFORM` for Compute Engine VMs, `BICEP` for Azure VMs, and `CLOUD_FORMATION` for AWS EC2 instances.
+      TERRAFORM - Deploys using Terraform. Supported only for Compute Engine VMs, Azure VMs, and AWS EC2 instances.
+      CLOUD_FORMATION - Deploys using AWS CloudFormation. Supported only for AWS EC2 instances.
+      BICEP - Deploys using Azure Bicep. Supported only for Azure VMs.
   hostname: string, Required. The hostname of the MonitoringPoint, for example `test-vm`. Must contain only ASCII letters, digits, and hyphens. When `monitoring_point_type` is `GCE_VM`, it must also be 1-40 characters long, start with a lowercase letter, end with a lowercase letter or digit, and contain no uppercase letters.
   monitoringPointType: string, Required. The type of the monitoring point.
     Allowed values
@@ -126,7 +126,7 @@ Args:
       AWS_EC2 - Monitoring Point that runs as a startup script in an AWS EC2 instance.
   ntpServerAddress: string, Optional. Network Time Protocol a user can configure. If the user omits the field, the default is either NTP servers provided in the DHCP lease or a set of well-known NTP servers pre-configured on the monitoring point. This field can be an IP address or FQDN.
   ntpServerSecondaryAddress: string, Optional. Second NTP server.
-  privateConnectivityEnabled: boolean, Optional. For Google Cloud MPs, this field indicates whether the Monitoring Point is deployed in a Private Service Connect deployment. Not used for non-Google Cloud MPs.
+  privateConnectivityEnabled: boolean, Optional. Whether the MonitoringPoint connects to the provider through private connectivity, such as Private Service Connect. If `true`, the package for a `GCE_VM`, `AZURE_VM`, or `AWS_EC2` MonitoringPoint uses the private endpoints of the provider; otherwise, it uses the public endpoints. Not used for other types.
   staticIpAddress_dnsServerAddress: string, Required. DNS server.
   staticIpAddress_dnsServerSecondaryAddress: string, Optional. Second DNS server.
   staticIpAddress_domain: string, Optional. Domain name of the MonitoringPoint.
@@ -157,12 +157,19 @@ Returns:
 </div>
 
 <div class="method">
-    <code class="details" id="downloadRecreateInstallScript">downloadRecreateInstallScript(name, hostname=None, x__xgafv=None)</code>
-  <pre>Downloads an install script for a specific Container MonitoringPoint. Only MonitoringPoints whose `connection_status` isn&#x27;t `ONLINE` can be recreated; otherwise, the request fails with `FAILED_PRECONDITION`.
+    <code class="details" id="downloadRecreateInstallScript">downloadRecreateInstallScript(name, cloudDeploymentType=None, hostname=None, privateConnectivityEnabled=None, x__xgafv=None)</code>
+  <pre>Downloads an install script for recreating a specific MonitoringPoint with the same GUID. The returned file depends on how the MonitoringPoint is deployed: * Docker or Podman container: a tar.gz file with Docker Compose files. * Helm: a tar.gz file with Helm chart values files. * Compute Engine VM: a zip file with a Terraform package. * Azure VM: a zip file with an Azure Bicep package (default) or a Terraform package. * AWS EC2 instance: a zip file with an AWS CloudFormation package (default) or a Terraform package. A MonitoringPoint whose `deployment_type` is `DOCKER`, `PODMAN`, or `HELM` gets a container or Helm package, even if it runs in a cloud. Otherwise, `host.cloud_provider` (`GCP`, `Azure`, or `AWS`) determines whether it is a Compute Engine VM, Azure VM, or AWS EC2 instance. Other MonitoringPoints can&#x27;t be recreated. Only MonitoringPoints whose `connection_status` isn&#x27;t `ONLINE` can be recreated; otherwise, the request fails with `FAILED_PRECONDITION`. Before you deploy the recreated package, delete or stop the original container or Helm release, or delete the original VM, so that only one deployment connects with the GUID. The package of a Compute Engine VM, Azure VM, or AWS EC2 instance names its cloud resources after the hostname, which can&#x27;t change.
 
 Args:
   name: string, Required. Resource name of the MonitoringPoint. Format: projects/{project}/locations/{location}/networkMonitoringProviders/{network_monitoring_provider}/monitoringPoints/{monitoring_point} (required)
-  hostname: string, Optional. The hostname of the MonitoringPoint, e.g. &quot;test-vm&quot;
+  cloudDeploymentType: string, Optional. Specifies the deployment type for recreating a Compute Engine VM, Azure VM, or AWS EC2 instance. Supported values: `TERRAFORM` for Compute Engine VMs; `BICEP` or `TERRAFORM` for Azure VMs; and `CLOUD_FORMATION` or `TERRAFORM` for AWS EC2 instances. If unspecified, defaults to `TERRAFORM`, `BICEP`, and `CLOUD_FORMATION`, respectively. Must be unspecified for container and Helm MonitoringPoints.
+    Allowed values
+      CLOUD_DEPLOYMENT_TYPE_UNSPECIFIED - Default value. If unspecified, defaults to `TERRAFORM` for Compute Engine VMs, `BICEP` for Azure VMs, and `CLOUD_FORMATION` for AWS EC2 instances.
+      TERRAFORM - Deploys using Terraform. Supported only for Compute Engine VMs, Azure VMs, and AWS EC2 instances.
+      CLOUD_FORMATION - Deploys using AWS CloudFormation. Supported only for AWS EC2 instances.
+      BICEP - Deploys using Azure Bicep. Supported only for Azure VMs.
+  hostname: string, Optional. The hostname for the recreated MonitoringPoint, for example `test-vm`. * Container or Helm MonitoringPoint: it keeps the existing hostname unless you set a new one. A new hostname must contain only ASCII letters, digits, and hyphens, and start with a letter or digit. It&#x27;s required if the existing hostname can&#x27;t be used in the package. * Compute Engine VM, Azure VM, or AWS EC2 instance: it always keeps the existing hostname, like its GUID. A different hostname fails with `INVALID_ARGUMENT`.
+  privateConnectivityEnabled: boolean, Optional. Whether the MonitoringPoint connects to the provider through private connectivity, such as Private Service Connect. If `true`, the package for a Compute Engine VM, Azure VM, or AWS EC2 instance uses the private endpoints of the provider; otherwise, it uses the public endpoints. It isn&#x27;t taken from the existing MonitoringPoint, so set it again if that MonitoringPoint uses private connectivity. Ignored for container and Helm MonitoringPoints, whose packages have files for both the public and the private endpoints.
   x__xgafv: string, V1 error format.
     Allowed values
       1 - v1 error format
