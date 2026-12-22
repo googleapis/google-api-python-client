@@ -187,6 +187,7 @@ Returns:
   &quot;changelog&quot;: &quot;A String&quot;, # Output only. The changelog of the app version that the evaluation ran against. This is populated if user runs evaluation on latest/draft.
   &quot;changelogCreateTime&quot;: &quot;A String&quot;, # Output only. The create time of the changelog of the app version that the evaluation ran against. This is populated if user runs evaluation on latest/draft.
   &quot;config&quot;: { # EvaluationConfig configures settings for running the evaluation. # Output only. The configuration used in the evaluation run that resulted in this result.
+    &quot;enableRedactionEvaluation&quot;: True or False, # Optional. Whether to evaluate redaction. If true, golden evaluations whose turns set redaction_expectation also redact the replayed turns (the user input and the agent&#x27;s actual responses) with the app&#x27;s redaction settings, without storing anything, and check the redacted turns against the expectations. Turns that were not replayed are redacted as written in the golden.
     &quot;evaluationChannel&quot;: &quot;A String&quot;, # Optional. The channel to evaluate.
     &quot;inputAudioConfig&quot;: { # InputAudioConfig configures how the CES agent should interpret the incoming audio data. # Optional. Configuration for processing the input audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the input audio data.
@@ -196,6 +197,11 @@ Returns:
     &quot;outputAudioConfig&quot;: { # OutputAudioConfig configures how the CES agent should synthesize outgoing audio responses. # Optional. Configuration for generating the output audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the output audio data.
       &quot;sampleRateHertz&quot;: 42, # Required. The sample rate (in Hertz) of the output audio data.
+    },
+    &quot;redactionConfigOverride&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Redaction settings to evaluate instead of the app&#x27;s saved settings, for example to try a template before saving it. Used only when `enable_redaction_evaluation` is true. `enable_redaction` is ignored: the turns are always redacted.
+      &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
+      &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+      &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
     },
     &quot;toolCallBehaviour&quot;: &quot;A String&quot;, # Optional. Specifies whether the evaluation should use real tool calls or fake tools.
   },
@@ -246,6 +252,156 @@ Returns:
         &quot;prompt&quot;: &quot;A String&quot;, # Output only. The prompt that was used for the evaluation.
       },
     ],
+    &quot;redactionEvaluationResult&quot;: { # The result of checking a golden&#x27;s redacted turns against their redaction_expectation. Each turn that was replayed is redacted as it happened in this run (the user input and the agent&#x27;s actual responses); a turn that was not replayed is redacted as written in the golden. Apart from the redacted messages of each turn, it holds only indexes into the expectations, categories, info type names, statuses and counts, never the expected values. # Output only. The result of the redaction evaluation. Set only when EvaluationConfig.enable_redaction_evaluation is set for the run.
+      &quot;categoryMetrics&quot;: [ # Output only. The metrics of each category, sorted by category.
+        { # Value counts and metrics for one category, or for all values.
+          &quot;category&quot;: &quot;A String&quot;, # Output only. The category, or `ALL` for the metrics over all values.
+          &quot;f1Score&quot;: 3.14, # Output only. The harmonic mean of `precision` and `recall`, or 0 if either of their denominators is zero.
+          &quot;leakedCount&quot;: 42, # Output only. The number of sensitive values that leaked.
+          &quot;overRedactedCount&quot;: 42, # Output only. The number of preserved values that are missing.
+          &quot;precision&quot;: 3.14, # Output only. `redacted_count / (redacted_count + over_redacted_count)`, or 0 if both counts are zero.
+          &quot;preservationRate&quot;: 3.14, # Output only. `preserved_count / (preserved_count + over_redacted_count)`, or 0 if there are no preserved values.
+          &quot;preservedCount&quot;: 42, # Output only. The number of preserved values that were kept.
+          &quot;recall&quot;: 3.14, # Output only. `redacted_count / (redacted_count + leaked_count)`, or 0 if there are no sensitive values.
+          &quot;redactedCount&quot;: 42, # Output only. The number of sensitive values that were redacted.
+        },
+      ],
+      &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Output only. The effective Cloud DLP deidentify template used for this evaluation.
+      &quot;errorInfo&quot;: { # Information about an error encountered during an evaluation execution. # Output only. The error, if the redaction evaluation failed. A failed redaction evaluation doesn&#x27;t fail the evaluation.
+        &quot;errorMessage&quot;: &quot;A String&quot;, # Output only. The error message.
+        &quot;errorType&quot;: &quot;A String&quot;, # Output only. The type of error.
+        &quot;sessionId&quot;: &quot;A String&quot;, # Output only. The session ID for the conversation that caused the error.
+        &quot;userFacingErrorMessage&quot;: &quot;A String&quot;, # Output only. The user facing error message.
+      },
+      &quot;expectedPreservedValueCount&quot;: 42, # Output only. Total number of preserved values listed in the golden&#x27;s RedactionExpectation.preserved_values across all turns.
+      &quot;expectedSensitiveValueCount&quot;: 42, # Output only. Total number of sensitive values listed in the golden&#x27;s RedactionExpectation.sensitive_values across all turns.
+      &quot;failedClosedTurnCount&quot;: 42, # Output only. The number of turns where Cloud DLP failed closed.
+      &quot;failedOpenTurnCount&quot;: 42, # Output only. The number of turns where Cloud DLP failed open.
+      &quot;inspectTemplate&quot;: &quot;A String&quot;, # Output only. The effective Cloud DLP inspect template used for this evaluation.
+      &quot;observedPreservedValueCount&quot;: 42, # Output only. Number of listed preserved values that appeared in the evaluated turns (not absent).
+      &quot;observedSensitiveValueCount&quot;: 42, # Output only. Number of listed sensitive values that appeared in the evaluated turns (not absent). Comparing this with `expected_sensitive_value_count` shows whether the replayed conversation actually exercised the expected values (for example, whether the agent called a tool returning sensitive data).
+      &quot;outcome&quot;: &quot;A String&quot;, # Output only. `PASS` if every turn has status `PASS`, `FAIL` otherwise. Not set if the redaction evaluation failed with an error.
+      &quot;overallMetrics&quot;: { # Value counts and metrics for one category, or for all values. # Output only. The metrics over all values.
+        &quot;category&quot;: &quot;A String&quot;, # Output only. The category, or `ALL` for the metrics over all values.
+        &quot;f1Score&quot;: 3.14, # Output only. The harmonic mean of `precision` and `recall`, or 0 if either of their denominators is zero.
+        &quot;leakedCount&quot;: 42, # Output only. The number of sensitive values that leaked.
+        &quot;overRedactedCount&quot;: 42, # Output only. The number of preserved values that are missing.
+        &quot;precision&quot;: 3.14, # Output only. `redacted_count / (redacted_count + over_redacted_count)`, or 0 if both counts are zero.
+        &quot;preservationRate&quot;: 3.14, # Output only. `preserved_count / (preserved_count + over_redacted_count)`, or 0 if there are no preserved values.
+        &quot;preservedCount&quot;: 42, # Output only. The number of preserved values that were kept.
+        &quot;recall&quot;: 3.14, # Output only. `redacted_count / (redacted_count + leaked_count)`, or 0 if there are no sensitive values.
+        &quot;redactedCount&quot;: 42, # Output only. The number of sensitive values that were redacted.
+      },
+      &quot;passedTurnCount&quot;: 42, # Output only. The number of turns with status `PASS`.
+      &quot;scorerVersion&quot;: 42, # Output only. The version of the scoring rules that produced this result. Compare results only between runs with the same version.
+      &quot;turnResults&quot;: [ # Output only. The result of each golden turn.
+        { # The redaction result of one golden turn.
+          &quot;absentPreservedValueIndexes&quot;: [ # Output only. The indexes in preserved_values of the values that are not in the turn. A value is absent if the preservation check doesn&#x27;t find it in the unredacted messages that were sent for redaction. Absent values are not scored: they are not in `over_redactions`, and not in the counts or metrics.
+            42,
+          ],
+          &quot;absentSensitiveValueIndexes&quot;: [ # Output only. The indexes in sensitive_values of the values that are not in the turn, for example because the agent didn&#x27;t repeat a value of the golden&#x27;s expected response. A value is absent if the leak check doesn&#x27;t find it in the unredacted messages that were sent for redaction. Absent values are not scored: they are not in `leaks` or `info_type_checks`, and not in the counts or metrics.
+            42,
+          ],
+          &quot;failedClosed&quot;: True or False, # Output only. Whether some or all of the turn would be replaced with `[REDACTED]` because Cloud DLP failed. Nothing leaks, but content may be lost.
+          &quot;failedOpen&quot;: True or False, # Output only. Whether some or all of the turn would be stored unredacted because Cloud DLP failed.
+          &quot;infoTypeChecks&quot;: [ # Output only. The informational info type checks.
+            { # The informational info type check of a sensitive value that sets `expected_info_type`. It never fails the turn.
+              &quot;expectedInfoType&quot;: &quot;A String&quot;, # Output only. The expected info type.
+              &quot;observedInfoTypes&quot;: [ # Output only. The info type tags, such as `PHONE_NUMBER`, found in the redacted turn.
+                &quot;A String&quot;,
+              ],
+              &quot;result&quot;: &quot;A String&quot;, # Output only. The result of the check.
+              &quot;sensitiveValueIndex&quot;: 42, # Output only. The index of the value in sensitive_values.
+            },
+          ],
+          &quot;leaks&quot;: [ # Output only. The sensitive values that remain.
+            { # A sensitive value that remains in the redacted turn.
+              &quot;category&quot;: &quot;A String&quot;, # Output only. The category of the value.
+              &quot;kind&quot;: &quot;A String&quot;, # Output only. How the leak was detected.
+              &quot;sensitiveValueIndex&quot;: 42, # Output only. The index of the value in sensitive_values.
+            },
+          ],
+          &quot;messagesSource&quot;: &quot;A String&quot;, # Output only. Where the redacted messages come from.
+          &quot;outcomeStatus&quot;: &quot;A String&quot;, # Output only. The redaction status that the runtime reported for the turn. `STATUS_UNSPECIFIED` if it reported none, in which case the turn is scored from the redacted text only.
+          &quot;overRedactions&quot;: [ # Output only. The preserved values that are missing.
+            { # A preserved value that is missing from the redacted turn.
+              &quot;category&quot;: &quot;A String&quot;, # Output only. The category of the value.
+              &quot;preservedValueIndex&quot;: 42, # Output only. The index of the value in preserved_values.
+            },
+          ],
+          &quot;preservedValueCount&quot;: 42, # Output only. The number of preserved values in the turn, not counting absent ones.
+          &quot;redactedMessages&quot;: [ # Output only. The turn&#x27;s messages after redaction, as the runtime would store them. They are the redacted form of the messages that `messages_source` names. Image and blob chunks are not sent for redaction, so they are not included.
+            { # A message within a conversation.
+              &quot;chunks&quot;: [ # Optional. Content of the message as a series of chunks.
+                { # A chunk of content within a message.
+                  &quot;agentTransfer&quot;: { # Represents an event indicating the transfer of a conversation to a different agent. # Optional. Agent transfer event.
+                    &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the agent.
+                    &quot;targetAgent&quot;: &quot;A String&quot;, # Required. The agent to which the conversation is being transferred. The agent will handle the conversation from this point forward. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
+                  },
+                  &quot;blob&quot;: { # Represents a blob input or output in the conversation. # Optional. Blob data.
+                    &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the blob.
+                    &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
+                  },
+                  &quot;defaultVariables&quot;: { # A struct represents default variables at the start of the conversation, keyed by variable names.
+                    &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                  },
+                  &quot;image&quot;: { # Represents an image input or output in the conversation. # Optional. Image data.
+                    &quot;altText&quot;: &quot;A String&quot;, # Optional. The alternative text for the image.
+                    &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
+                    &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
+                  },
+                  &quot;payload&quot;: { # Optional. Custom payload data.
+                    &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                  },
+                  &quot;text&quot;: &quot;A String&quot;, # Optional. Text data.
+                  &quot;toolCall&quot;: { # Request for the client or the agent to execute the specified tool. # Optional. Tool execution request.
+                    &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                    &quot;args&quot;: { # Optional. The input parameters and values for the tool in JSON object format.
+                      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                    },
+                    &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                    &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
+                    &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                    &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
+                    &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                    &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
+                      &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                      &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                    },
+                  },
+                  &quot;toolResponse&quot;: { # The execution result of a specific tool from the client or the agent. # Optional. Tool execution response.
+                    &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                    &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                    &quot;id&quot;: &quot;A String&quot;, # Optional. The matching ID of the tool call the response is for.
+                    &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                    &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
+                      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                    },
+                    &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
+                    &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                    &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
+                      &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                      &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                    },
+                  },
+                  &quot;transcript&quot;: &quot;A String&quot;, # Optional. Transcript associated with the audio.
+                  &quot;updatedVariables&quot;: { # A struct represents variables that were updated in the conversation, keyed by variable names.
+                    &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                  },
+                },
+              ],
+              &quot;eventTime&quot;: &quot;A String&quot;, # Optional. Timestamp when the message was sent or received. Should not be used if the message is part of an example.
+              &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
+            },
+          ],
+          &quot;sensitiveValueCount&quot;: 42, # Output only. The number of sensitive values in the turn, not counting absent ones.
+          &quot;status&quot;: &quot;A String&quot;, # Output only. The status of the turn.
+          &quot;turnIndex&quot;: 42, # Output only. The index of the turn in the golden (0-based).
+        },
+      ],
+      &quot;typeChangedTurnCount&quot;: 42, # Output only. The number of turns with at least one `TYPE_CHANGED` info type check.
+      &quot;unknownOutcomeTurnCount&quot;: 42, # Output only. The number of turns without a runtime redaction status.
+    },
     &quot;turnReplayResults&quot;: [ # Output only. The result of running each turn of the golden conversation.
       { # The result of running a single turn of the golden conversation.
         &quot;conversation&quot;: &quot;A String&quot;, # Output only. The conversation that was generated for this turn.
@@ -885,6 +1041,7 @@ Returns:
       &quot;changelog&quot;: &quot;A String&quot;, # Output only. The changelog of the app version that the evaluation ran against. This is populated if user runs evaluation on latest/draft.
       &quot;changelogCreateTime&quot;: &quot;A String&quot;, # Output only. The create time of the changelog of the app version that the evaluation ran against. This is populated if user runs evaluation on latest/draft.
       &quot;config&quot;: { # EvaluationConfig configures settings for running the evaluation. # Output only. The configuration used in the evaluation run that resulted in this result.
+        &quot;enableRedactionEvaluation&quot;: True or False, # Optional. Whether to evaluate redaction. If true, golden evaluations whose turns set redaction_expectation also redact the replayed turns (the user input and the agent&#x27;s actual responses) with the app&#x27;s redaction settings, without storing anything, and check the redacted turns against the expectations. Turns that were not replayed are redacted as written in the golden.
         &quot;evaluationChannel&quot;: &quot;A String&quot;, # Optional. The channel to evaluate.
         &quot;inputAudioConfig&quot;: { # InputAudioConfig configures how the CES agent should interpret the incoming audio data. # Optional. Configuration for processing the input audio.
           &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the input audio data.
@@ -894,6 +1051,11 @@ Returns:
         &quot;outputAudioConfig&quot;: { # OutputAudioConfig configures how the CES agent should synthesize outgoing audio responses. # Optional. Configuration for generating the output audio.
           &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the output audio data.
           &quot;sampleRateHertz&quot;: 42, # Required. The sample rate (in Hertz) of the output audio data.
+        },
+        &quot;redactionConfigOverride&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Redaction settings to evaluate instead of the app&#x27;s saved settings, for example to try a template before saving it. Used only when `enable_redaction_evaluation` is true. `enable_redaction` is ignored: the turns are always redacted.
+          &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
+          &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+          &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
         },
         &quot;toolCallBehaviour&quot;: &quot;A String&quot;, # Optional. Specifies whether the evaluation should use real tool calls or fake tools.
       },
@@ -944,6 +1106,156 @@ Returns:
             &quot;prompt&quot;: &quot;A String&quot;, # Output only. The prompt that was used for the evaluation.
           },
         ],
+        &quot;redactionEvaluationResult&quot;: { # The result of checking a golden&#x27;s redacted turns against their redaction_expectation. Each turn that was replayed is redacted as it happened in this run (the user input and the agent&#x27;s actual responses); a turn that was not replayed is redacted as written in the golden. Apart from the redacted messages of each turn, it holds only indexes into the expectations, categories, info type names, statuses and counts, never the expected values. # Output only. The result of the redaction evaluation. Set only when EvaluationConfig.enable_redaction_evaluation is set for the run.
+          &quot;categoryMetrics&quot;: [ # Output only. The metrics of each category, sorted by category.
+            { # Value counts and metrics for one category, or for all values.
+              &quot;category&quot;: &quot;A String&quot;, # Output only. The category, or `ALL` for the metrics over all values.
+              &quot;f1Score&quot;: 3.14, # Output only. The harmonic mean of `precision` and `recall`, or 0 if either of their denominators is zero.
+              &quot;leakedCount&quot;: 42, # Output only. The number of sensitive values that leaked.
+              &quot;overRedactedCount&quot;: 42, # Output only. The number of preserved values that are missing.
+              &quot;precision&quot;: 3.14, # Output only. `redacted_count / (redacted_count + over_redacted_count)`, or 0 if both counts are zero.
+              &quot;preservationRate&quot;: 3.14, # Output only. `preserved_count / (preserved_count + over_redacted_count)`, or 0 if there are no preserved values.
+              &quot;preservedCount&quot;: 42, # Output only. The number of preserved values that were kept.
+              &quot;recall&quot;: 3.14, # Output only. `redacted_count / (redacted_count + leaked_count)`, or 0 if there are no sensitive values.
+              &quot;redactedCount&quot;: 42, # Output only. The number of sensitive values that were redacted.
+            },
+          ],
+          &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Output only. The effective Cloud DLP deidentify template used for this evaluation.
+          &quot;errorInfo&quot;: { # Information about an error encountered during an evaluation execution. # Output only. The error, if the redaction evaluation failed. A failed redaction evaluation doesn&#x27;t fail the evaluation.
+            &quot;errorMessage&quot;: &quot;A String&quot;, # Output only. The error message.
+            &quot;errorType&quot;: &quot;A String&quot;, # Output only. The type of error.
+            &quot;sessionId&quot;: &quot;A String&quot;, # Output only. The session ID for the conversation that caused the error.
+            &quot;userFacingErrorMessage&quot;: &quot;A String&quot;, # Output only. The user facing error message.
+          },
+          &quot;expectedPreservedValueCount&quot;: 42, # Output only. Total number of preserved values listed in the golden&#x27;s RedactionExpectation.preserved_values across all turns.
+          &quot;expectedSensitiveValueCount&quot;: 42, # Output only. Total number of sensitive values listed in the golden&#x27;s RedactionExpectation.sensitive_values across all turns.
+          &quot;failedClosedTurnCount&quot;: 42, # Output only. The number of turns where Cloud DLP failed closed.
+          &quot;failedOpenTurnCount&quot;: 42, # Output only. The number of turns where Cloud DLP failed open.
+          &quot;inspectTemplate&quot;: &quot;A String&quot;, # Output only. The effective Cloud DLP inspect template used for this evaluation.
+          &quot;observedPreservedValueCount&quot;: 42, # Output only. Number of listed preserved values that appeared in the evaluated turns (not absent).
+          &quot;observedSensitiveValueCount&quot;: 42, # Output only. Number of listed sensitive values that appeared in the evaluated turns (not absent). Comparing this with `expected_sensitive_value_count` shows whether the replayed conversation actually exercised the expected values (for example, whether the agent called a tool returning sensitive data).
+          &quot;outcome&quot;: &quot;A String&quot;, # Output only. `PASS` if every turn has status `PASS`, `FAIL` otherwise. Not set if the redaction evaluation failed with an error.
+          &quot;overallMetrics&quot;: { # Value counts and metrics for one category, or for all values. # Output only. The metrics over all values.
+            &quot;category&quot;: &quot;A String&quot;, # Output only. The category, or `ALL` for the metrics over all values.
+            &quot;f1Score&quot;: 3.14, # Output only. The harmonic mean of `precision` and `recall`, or 0 if either of their denominators is zero.
+            &quot;leakedCount&quot;: 42, # Output only. The number of sensitive values that leaked.
+            &quot;overRedactedCount&quot;: 42, # Output only. The number of preserved values that are missing.
+            &quot;precision&quot;: 3.14, # Output only. `redacted_count / (redacted_count + over_redacted_count)`, or 0 if both counts are zero.
+            &quot;preservationRate&quot;: 3.14, # Output only. `preserved_count / (preserved_count + over_redacted_count)`, or 0 if there are no preserved values.
+            &quot;preservedCount&quot;: 42, # Output only. The number of preserved values that were kept.
+            &quot;recall&quot;: 3.14, # Output only. `redacted_count / (redacted_count + leaked_count)`, or 0 if there are no sensitive values.
+            &quot;redactedCount&quot;: 42, # Output only. The number of sensitive values that were redacted.
+          },
+          &quot;passedTurnCount&quot;: 42, # Output only. The number of turns with status `PASS`.
+          &quot;scorerVersion&quot;: 42, # Output only. The version of the scoring rules that produced this result. Compare results only between runs with the same version.
+          &quot;turnResults&quot;: [ # Output only. The result of each golden turn.
+            { # The redaction result of one golden turn.
+              &quot;absentPreservedValueIndexes&quot;: [ # Output only. The indexes in preserved_values of the values that are not in the turn. A value is absent if the preservation check doesn&#x27;t find it in the unredacted messages that were sent for redaction. Absent values are not scored: they are not in `over_redactions`, and not in the counts or metrics.
+                42,
+              ],
+              &quot;absentSensitiveValueIndexes&quot;: [ # Output only. The indexes in sensitive_values of the values that are not in the turn, for example because the agent didn&#x27;t repeat a value of the golden&#x27;s expected response. A value is absent if the leak check doesn&#x27;t find it in the unredacted messages that were sent for redaction. Absent values are not scored: they are not in `leaks` or `info_type_checks`, and not in the counts or metrics.
+                42,
+              ],
+              &quot;failedClosed&quot;: True or False, # Output only. Whether some or all of the turn would be replaced with `[REDACTED]` because Cloud DLP failed. Nothing leaks, but content may be lost.
+              &quot;failedOpen&quot;: True or False, # Output only. Whether some or all of the turn would be stored unredacted because Cloud DLP failed.
+              &quot;infoTypeChecks&quot;: [ # Output only. The informational info type checks.
+                { # The informational info type check of a sensitive value that sets `expected_info_type`. It never fails the turn.
+                  &quot;expectedInfoType&quot;: &quot;A String&quot;, # Output only. The expected info type.
+                  &quot;observedInfoTypes&quot;: [ # Output only. The info type tags, such as `PHONE_NUMBER`, found in the redacted turn.
+                    &quot;A String&quot;,
+                  ],
+                  &quot;result&quot;: &quot;A String&quot;, # Output only. The result of the check.
+                  &quot;sensitiveValueIndex&quot;: 42, # Output only. The index of the value in sensitive_values.
+                },
+              ],
+              &quot;leaks&quot;: [ # Output only. The sensitive values that remain.
+                { # A sensitive value that remains in the redacted turn.
+                  &quot;category&quot;: &quot;A String&quot;, # Output only. The category of the value.
+                  &quot;kind&quot;: &quot;A String&quot;, # Output only. How the leak was detected.
+                  &quot;sensitiveValueIndex&quot;: 42, # Output only. The index of the value in sensitive_values.
+                },
+              ],
+              &quot;messagesSource&quot;: &quot;A String&quot;, # Output only. Where the redacted messages come from.
+              &quot;outcomeStatus&quot;: &quot;A String&quot;, # Output only. The redaction status that the runtime reported for the turn. `STATUS_UNSPECIFIED` if it reported none, in which case the turn is scored from the redacted text only.
+              &quot;overRedactions&quot;: [ # Output only. The preserved values that are missing.
+                { # A preserved value that is missing from the redacted turn.
+                  &quot;category&quot;: &quot;A String&quot;, # Output only. The category of the value.
+                  &quot;preservedValueIndex&quot;: 42, # Output only. The index of the value in preserved_values.
+                },
+              ],
+              &quot;preservedValueCount&quot;: 42, # Output only. The number of preserved values in the turn, not counting absent ones.
+              &quot;redactedMessages&quot;: [ # Output only. The turn&#x27;s messages after redaction, as the runtime would store them. They are the redacted form of the messages that `messages_source` names. Image and blob chunks are not sent for redaction, so they are not included.
+                { # A message within a conversation.
+                  &quot;chunks&quot;: [ # Optional. Content of the message as a series of chunks.
+                    { # A chunk of content within a message.
+                      &quot;agentTransfer&quot;: { # Represents an event indicating the transfer of a conversation to a different agent. # Optional. Agent transfer event.
+                        &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the agent.
+                        &quot;targetAgent&quot;: &quot;A String&quot;, # Required. The agent to which the conversation is being transferred. The agent will handle the conversation from this point forward. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
+                      },
+                      &quot;blob&quot;: { # Represents a blob input or output in the conversation. # Optional. Blob data.
+                        &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the blob.
+                        &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
+                      },
+                      &quot;defaultVariables&quot;: { # A struct represents default variables at the start of the conversation, keyed by variable names.
+                        &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                      },
+                      &quot;image&quot;: { # Represents an image input or output in the conversation. # Optional. Image data.
+                        &quot;altText&quot;: &quot;A String&quot;, # Optional. The alternative text for the image.
+                        &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
+                        &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
+                      },
+                      &quot;payload&quot;: { # Optional. Custom payload data.
+                        &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                      },
+                      &quot;text&quot;: &quot;A String&quot;, # Optional. Text data.
+                      &quot;toolCall&quot;: { # Request for the client or the agent to execute the specified tool. # Optional. Tool execution request.
+                        &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                        &quot;args&quot;: { # Optional. The input parameters and values for the tool in JSON object format.
+                          &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                        },
+                        &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                        &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
+                        &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                        &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
+                        &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                        &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
+                          &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                          &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                        },
+                      },
+                      &quot;toolResponse&quot;: { # The execution result of a specific tool from the client or the agent. # Optional. Tool execution response.
+                        &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                        &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                        &quot;id&quot;: &quot;A String&quot;, # Optional. The matching ID of the tool call the response is for.
+                        &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                        &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
+                          &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                        },
+                        &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
+                        &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                        &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
+                          &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                          &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                        },
+                      },
+                      &quot;transcript&quot;: &quot;A String&quot;, # Optional. Transcript associated with the audio.
+                      &quot;updatedVariables&quot;: { # A struct represents variables that were updated in the conversation, keyed by variable names.
+                        &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                      },
+                    },
+                  ],
+                  &quot;eventTime&quot;: &quot;A String&quot;, # Optional. Timestamp when the message was sent or received. Should not be used if the message is part of an example.
+                  &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
+                },
+              ],
+              &quot;sensitiveValueCount&quot;: 42, # Output only. The number of sensitive values in the turn, not counting absent ones.
+              &quot;status&quot;: &quot;A String&quot;, # Output only. The status of the turn.
+              &quot;turnIndex&quot;: 42, # Output only. The index of the turn in the golden (0-based).
+            },
+          ],
+          &quot;typeChangedTurnCount&quot;: 42, # Output only. The number of turns with at least one `TYPE_CHANGED` info type check.
+          &quot;unknownOutcomeTurnCount&quot;: 42, # Output only. The number of turns without a runtime redaction status.
+        },
         &quot;turnReplayResults&quot;: [ # Output only. The result of running each turn of the golden conversation.
           { # The result of running a single turn of the golden conversation.
             &quot;conversation&quot;: &quot;A String&quot;, # Output only. The conversation that was generated for this turn.
