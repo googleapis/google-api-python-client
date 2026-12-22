@@ -83,7 +83,7 @@ h1, h2, h3 {
   <code><a href="#close">close()</a></code></p>
 <p class="firstline">Close httplib2 connections.</p>
 <p class="toc_element">
-  <code><a href="#create">create(parent, body=None, ignoreConflicts=None, semanticGovernancePolicyId=None, x__xgafv=None)</a></code></p>
+  <code><a href="#create">create(parent, body=None, ignoreConflicts=None, semanticGovernancePolicyId=None, validateOnly=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Creates a SemanticGovernancePolicy.</p>
 <p class="toc_element">
   <code><a href="#delete">delete(name, etag=None, x__xgafv=None)</a></code></p>
@@ -98,7 +98,7 @@ h1, h2, h3 {
   <code><a href="#list_next">list_next(previous_request, previous_response)</a></code></p>
 <p class="firstline">Retrieves the next page of results.</p>
 <p class="toc_element">
-  <code><a href="#patch">patch(name, body=None, ignoreConflicts=None, updateMask=None, x__xgafv=None)</a></code></p>
+  <code><a href="#patch">patch(name, body=None, ignoreConflicts=None, updateMask=None, validateOnly=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Updates a SemanticGovernancePolicy.</p>
 <h3>Method Details</h3>
 <div class="method">
@@ -107,7 +107,7 @@ h1, h2, h3 {
 </div>
 
 <div class="method">
-    <code class="details" id="create">create(parent, body=None, ignoreConflicts=None, semanticGovernancePolicyId=None, x__xgafv=None)</code>
+    <code class="details" id="create">create(parent, body=None, ignoreConflicts=None, semanticGovernancePolicyId=None, validateOnly=None, x__xgafv=None)</code>
   <pre>Creates a SemanticGovernancePolicy.
 
 Args:
@@ -135,12 +135,31 @@ Args:
     },
   ],
   &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the SemanticGovernancePolicy.
-  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Required. The natural language constraint of the SemanticGovernancePolicy.
+  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Optional. The natural language constraint of the SemanticGovernancePolicy. Exactly one of this field and `tool_call_rule` must be set.
+  &quot;toolCallRule&quot;: { # A rule, written in Common Expression Language (CEL), over the arguments of each call to the MCP tool that the policy&#x27;s `mcp_tools` names. Calls are matched by tool name, so a tool with the same name on another MCP server is governed too. On every call to the tool, the runtime evaluates `normalized_expression`: `true` allows the call and `false` denies it. If evaluation fails, the call is blocked. Evaluation fails, for example, when a call omits an argument that the expression reads and the tool&#x27;s schema marks as required, or sends such an argument with the wrong type. # Optional. A rule, written in Common Expression Language (CEL), that allows or blocks each call the agent makes to the MCP tool named in `mcp_tools`. A policy that sets this field must have exactly one `mcp_tools` entry, and that entry&#x27;s `tools` must list exactly one tool. Exactly one of this field and `natural_language_constraint` must be set.
+    &quot;expression&quot;: &quot;A String&quot;, # Required. The CEL expression, as written. It must evaluate to a boolean: `true` allows the call and `false` denies it. It reads an argument of the tool defined in `tool_definition` as `toolCall.`, and the text of the latest user turn that has text as `request.prompt`. An argument is readable only if its name is a valid CEL identifier, so an argument such as `user-id` can&#x27;t be read. For example: `toolCall.amount &lt;= 100 &amp;&amp; toolCall.currency == &quot;USD&quot;`.
+    &quot;normalizedExpression&quot;: &quot;A String&quot;, # Output only. The expression the runtime evaluates: `expression` with each integer literal that is compared with a `DOUBLE` value rewritten as a double (for example, `100` becomes `100.0`). Equal to `expression` when nothing needs rewriting.
+    &quot;parameters&quot;: [ # Output only. A declaration for each tool argument that `expression` reads, derived from `tool_definition`. Arguments the expression doesn&#x27;t read are not declared and are not checked.
+      { # The declaration of one tool argument that `expression` reads, derived from the tool&#x27;s input schema in `tool_definition`.
+        &quot;elementType&quot;: &quot;A String&quot;, # Output only. The type of the elements of a `LIST`: `STRING`, `INT`, `DOUBLE`, `BOOL`, or `TIMESTAMP`. Set only when `type` is `LIST`.
+        &quot;fields&quot;: [ # Output only. The properties of an object that the expression reads. Set only when `type` is `MESSAGE`.
+          # Object with schema name: GoogleCloudAiplatformV1beta1ToolCallRuleParameterDeclaration
+        ],
+        &quot;name&quot;: &quot;A String&quot;, # Output only. The argument&#x27;s name in the tool&#x27;s input schema. The expression reads a top-level argument as `toolCall.`, and a property of an object argument as `toolCall..`.
+        &quot;required&quot;: True or False, # Output only. Whether the tool&#x27;s input schema lists the argument as required. When `false`, a call can omit the argument or send it as null, so the expression must use `has()` before it reads the argument, for example `!has(toolCall.limit) || toolCall.limit &lt;= 10`. When `true`, a call that omits the argument is blocked.
+        &quot;type&quot;: &quot;A String&quot;, # Output only. The type the argument must have.
+      },
+    ],
+    &quot;toolDefinition&quot;: { # Optional. The definition of the tool the rule governs, as the MCP server returns it in a `tools/list` result: an object with the tool&#x27;s `name` and its `inputSchema`, a JSON Schema. `name` must match the tool in the policy&#x27;s `mcp_tools`. The server reads `inputSchema` to derive `parameters`, and stores the definition so that an update can change `expression` alone. Other members of the object are kept but not read.
+      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+    },
+  },
   &quot;updateTime&quot;: &quot;A String&quot;, # Output only. Timestamp when this SemanticGovernancePolicy was last updated.
 }
 
-  ignoreConflicts: boolean, Optional. Optional. If true, the policy is saved without running the conflict check, even if it conflicts with other policies on its agent. `policy_analysis.state` is then SKIPPED, because the check didn&#x27;t run. If false, the check runs when it&#x27;s enabled for the project, and a conflict fails the operation. Set it after an operation failed with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND.
+  ignoreConflicts: boolean, Optional. Optional. If true, the policy is saved without running the conflict check, even if it conflicts with other policies on its agent. `policy_analysis.state` is then SKIPPED, because the check didn&#x27;t run. If false, the check runs when it&#x27;s enabled for the project, and a conflict fails the operation. The check compares only policies that set `natural_language_constraint`. Set it after an operation failed with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND.
   semanticGovernancePolicyId: string, Required. The ID to use for the SemanticGovernancePolicy, which will become the final component of the SemanticGovernancePolicy&#x27;s resource name. This value may be up to 63 characters, and valid characters are `[a-z0-9-]`. The first character cannot be a number or hyphen. The last character must be a letter or a number.
+  validateOnly: boolean, Optional. If true, validate the request as creating the policy would, and fail as creating it would fail, but don&#x27;t create it. The project&#x27;s policy quota isn&#x27;t checked, so a create that passes validation can still fail with `RESOURCE_EXHAUSTED`. The conflict check doesn&#x27;t run, so a request that passes validation can still fail with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND. On success, returns a done operation whose response is the policy that would have been created. The operation is not stored, so getting it by name returns `NOT_FOUND`.
   x__xgafv: string, V1 error format.
     Allowed values
       1 - v1 error format
@@ -240,7 +259,25 @@ Returns:
     },
   ],
   &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the SemanticGovernancePolicy.
-  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Required. The natural language constraint of the SemanticGovernancePolicy.
+  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Optional. The natural language constraint of the SemanticGovernancePolicy. Exactly one of this field and `tool_call_rule` must be set.
+  &quot;toolCallRule&quot;: { # A rule, written in Common Expression Language (CEL), over the arguments of each call to the MCP tool that the policy&#x27;s `mcp_tools` names. Calls are matched by tool name, so a tool with the same name on another MCP server is governed too. On every call to the tool, the runtime evaluates `normalized_expression`: `true` allows the call and `false` denies it. If evaluation fails, the call is blocked. Evaluation fails, for example, when a call omits an argument that the expression reads and the tool&#x27;s schema marks as required, or sends such an argument with the wrong type. # Optional. A rule, written in Common Expression Language (CEL), that allows or blocks each call the agent makes to the MCP tool named in `mcp_tools`. A policy that sets this field must have exactly one `mcp_tools` entry, and that entry&#x27;s `tools` must list exactly one tool. Exactly one of this field and `natural_language_constraint` must be set.
+    &quot;expression&quot;: &quot;A String&quot;, # Required. The CEL expression, as written. It must evaluate to a boolean: `true` allows the call and `false` denies it. It reads an argument of the tool defined in `tool_definition` as `toolCall.`, and the text of the latest user turn that has text as `request.prompt`. An argument is readable only if its name is a valid CEL identifier, so an argument such as `user-id` can&#x27;t be read. For example: `toolCall.amount &lt;= 100 &amp;&amp; toolCall.currency == &quot;USD&quot;`.
+    &quot;normalizedExpression&quot;: &quot;A String&quot;, # Output only. The expression the runtime evaluates: `expression` with each integer literal that is compared with a `DOUBLE` value rewritten as a double (for example, `100` becomes `100.0`). Equal to `expression` when nothing needs rewriting.
+    &quot;parameters&quot;: [ # Output only. A declaration for each tool argument that `expression` reads, derived from `tool_definition`. Arguments the expression doesn&#x27;t read are not declared and are not checked.
+      { # The declaration of one tool argument that `expression` reads, derived from the tool&#x27;s input schema in `tool_definition`.
+        &quot;elementType&quot;: &quot;A String&quot;, # Output only. The type of the elements of a `LIST`: `STRING`, `INT`, `DOUBLE`, `BOOL`, or `TIMESTAMP`. Set only when `type` is `LIST`.
+        &quot;fields&quot;: [ # Output only. The properties of an object that the expression reads. Set only when `type` is `MESSAGE`.
+          # Object with schema name: GoogleCloudAiplatformV1beta1ToolCallRuleParameterDeclaration
+        ],
+        &quot;name&quot;: &quot;A String&quot;, # Output only. The argument&#x27;s name in the tool&#x27;s input schema. The expression reads a top-level argument as `toolCall.`, and a property of an object argument as `toolCall..`.
+        &quot;required&quot;: True or False, # Output only. Whether the tool&#x27;s input schema lists the argument as required. When `false`, a call can omit the argument or send it as null, so the expression must use `has()` before it reads the argument, for example `!has(toolCall.limit) || toolCall.limit &lt;= 10`. When `true`, a call that omits the argument is blocked.
+        &quot;type&quot;: &quot;A String&quot;, # Output only. The type the argument must have.
+      },
+    ],
+    &quot;toolDefinition&quot;: { # Optional. The definition of the tool the rule governs, as the MCP server returns it in a `tools/list` result: an object with the tool&#x27;s `name` and its `inputSchema`, a JSON Schema. `name` must match the tool in the policy&#x27;s `mcp_tools`. The server reads `inputSchema` to derive `parameters`, and stores the definition so that an update can change `expression` alone. Other members of the object are kept but not read.
+      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+    },
+  },
   &quot;updateTime&quot;: &quot;A String&quot;, # Output only. Timestamp when this SemanticGovernancePolicy was last updated.
 }</pre>
 </div>
@@ -284,7 +321,25 @@ Returns:
         },
       ],
       &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the SemanticGovernancePolicy.
-      &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Required. The natural language constraint of the SemanticGovernancePolicy.
+      &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Optional. The natural language constraint of the SemanticGovernancePolicy. Exactly one of this field and `tool_call_rule` must be set.
+      &quot;toolCallRule&quot;: { # A rule, written in Common Expression Language (CEL), over the arguments of each call to the MCP tool that the policy&#x27;s `mcp_tools` names. Calls are matched by tool name, so a tool with the same name on another MCP server is governed too. On every call to the tool, the runtime evaluates `normalized_expression`: `true` allows the call and `false` denies it. If evaluation fails, the call is blocked. Evaluation fails, for example, when a call omits an argument that the expression reads and the tool&#x27;s schema marks as required, or sends such an argument with the wrong type. # Optional. A rule, written in Common Expression Language (CEL), that allows or blocks each call the agent makes to the MCP tool named in `mcp_tools`. A policy that sets this field must have exactly one `mcp_tools` entry, and that entry&#x27;s `tools` must list exactly one tool. Exactly one of this field and `natural_language_constraint` must be set.
+        &quot;expression&quot;: &quot;A String&quot;, # Required. The CEL expression, as written. It must evaluate to a boolean: `true` allows the call and `false` denies it. It reads an argument of the tool defined in `tool_definition` as `toolCall.`, and the text of the latest user turn that has text as `request.prompt`. An argument is readable only if its name is a valid CEL identifier, so an argument such as `user-id` can&#x27;t be read. For example: `toolCall.amount &lt;= 100 &amp;&amp; toolCall.currency == &quot;USD&quot;`.
+        &quot;normalizedExpression&quot;: &quot;A String&quot;, # Output only. The expression the runtime evaluates: `expression` with each integer literal that is compared with a `DOUBLE` value rewritten as a double (for example, `100` becomes `100.0`). Equal to `expression` when nothing needs rewriting.
+        &quot;parameters&quot;: [ # Output only. A declaration for each tool argument that `expression` reads, derived from `tool_definition`. Arguments the expression doesn&#x27;t read are not declared and are not checked.
+          { # The declaration of one tool argument that `expression` reads, derived from the tool&#x27;s input schema in `tool_definition`.
+            &quot;elementType&quot;: &quot;A String&quot;, # Output only. The type of the elements of a `LIST`: `STRING`, `INT`, `DOUBLE`, `BOOL`, or `TIMESTAMP`. Set only when `type` is `LIST`.
+            &quot;fields&quot;: [ # Output only. The properties of an object that the expression reads. Set only when `type` is `MESSAGE`.
+              # Object with schema name: GoogleCloudAiplatformV1beta1ToolCallRuleParameterDeclaration
+            ],
+            &quot;name&quot;: &quot;A String&quot;, # Output only. The argument&#x27;s name in the tool&#x27;s input schema. The expression reads a top-level argument as `toolCall.`, and a property of an object argument as `toolCall..`.
+            &quot;required&quot;: True or False, # Output only. Whether the tool&#x27;s input schema lists the argument as required. When `false`, a call can omit the argument or send it as null, so the expression must use `has()` before it reads the argument, for example `!has(toolCall.limit) || toolCall.limit &lt;= 10`. When `true`, a call that omits the argument is blocked.
+            &quot;type&quot;: &quot;A String&quot;, # Output only. The type the argument must have.
+          },
+        ],
+        &quot;toolDefinition&quot;: { # Optional. The definition of the tool the rule governs, as the MCP server returns it in a `tools/list` result: an object with the tool&#x27;s `name` and its `inputSchema`, a JSON Schema. `name` must match the tool in the policy&#x27;s `mcp_tools`. The server reads `inputSchema` to derive `parameters`, and stores the definition so that an update can change `expression` alone. Other members of the object are kept but not read.
+          &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+        },
+      },
       &quot;updateTime&quot;: &quot;A String&quot;, # Output only. Timestamp when this SemanticGovernancePolicy was last updated.
     },
   ],
@@ -306,7 +361,7 @@ Returns:
 </div>
 
 <div class="method">
-    <code class="details" id="patch">patch(name, body=None, ignoreConflicts=None, updateMask=None, x__xgafv=None)</code>
+    <code class="details" id="patch">patch(name, body=None, ignoreConflicts=None, updateMask=None, validateOnly=None, x__xgafv=None)</code>
   <pre>Updates a SemanticGovernancePolicy.
 
 Args:
@@ -334,12 +389,31 @@ Args:
     },
   ],
   &quot;name&quot;: &quot;A String&quot;, # Identifier. Resource name of the SemanticGovernancePolicy.
-  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Required. The natural language constraint of the SemanticGovernancePolicy.
+  &quot;naturalLanguageConstraint&quot;: &quot;A String&quot;, # Optional. The natural language constraint of the SemanticGovernancePolicy. Exactly one of this field and `tool_call_rule` must be set.
+  &quot;toolCallRule&quot;: { # A rule, written in Common Expression Language (CEL), over the arguments of each call to the MCP tool that the policy&#x27;s `mcp_tools` names. Calls are matched by tool name, so a tool with the same name on another MCP server is governed too. On every call to the tool, the runtime evaluates `normalized_expression`: `true` allows the call and `false` denies it. If evaluation fails, the call is blocked. Evaluation fails, for example, when a call omits an argument that the expression reads and the tool&#x27;s schema marks as required, or sends such an argument with the wrong type. # Optional. A rule, written in Common Expression Language (CEL), that allows or blocks each call the agent makes to the MCP tool named in `mcp_tools`. A policy that sets this field must have exactly one `mcp_tools` entry, and that entry&#x27;s `tools` must list exactly one tool. Exactly one of this field and `natural_language_constraint` must be set.
+    &quot;expression&quot;: &quot;A String&quot;, # Required. The CEL expression, as written. It must evaluate to a boolean: `true` allows the call and `false` denies it. It reads an argument of the tool defined in `tool_definition` as `toolCall.`, and the text of the latest user turn that has text as `request.prompt`. An argument is readable only if its name is a valid CEL identifier, so an argument such as `user-id` can&#x27;t be read. For example: `toolCall.amount &lt;= 100 &amp;&amp; toolCall.currency == &quot;USD&quot;`.
+    &quot;normalizedExpression&quot;: &quot;A String&quot;, # Output only. The expression the runtime evaluates: `expression` with each integer literal that is compared with a `DOUBLE` value rewritten as a double (for example, `100` becomes `100.0`). Equal to `expression` when nothing needs rewriting.
+    &quot;parameters&quot;: [ # Output only. A declaration for each tool argument that `expression` reads, derived from `tool_definition`. Arguments the expression doesn&#x27;t read are not declared and are not checked.
+      { # The declaration of one tool argument that `expression` reads, derived from the tool&#x27;s input schema in `tool_definition`.
+        &quot;elementType&quot;: &quot;A String&quot;, # Output only. The type of the elements of a `LIST`: `STRING`, `INT`, `DOUBLE`, `BOOL`, or `TIMESTAMP`. Set only when `type` is `LIST`.
+        &quot;fields&quot;: [ # Output only. The properties of an object that the expression reads. Set only when `type` is `MESSAGE`.
+          # Object with schema name: GoogleCloudAiplatformV1beta1ToolCallRuleParameterDeclaration
+        ],
+        &quot;name&quot;: &quot;A String&quot;, # Output only. The argument&#x27;s name in the tool&#x27;s input schema. The expression reads a top-level argument as `toolCall.`, and a property of an object argument as `toolCall..`.
+        &quot;required&quot;: True or False, # Output only. Whether the tool&#x27;s input schema lists the argument as required. When `false`, a call can omit the argument or send it as null, so the expression must use `has()` before it reads the argument, for example `!has(toolCall.limit) || toolCall.limit &lt;= 10`. When `true`, a call that omits the argument is blocked.
+        &quot;type&quot;: &quot;A String&quot;, # Output only. The type the argument must have.
+      },
+    ],
+    &quot;toolDefinition&quot;: { # Optional. The definition of the tool the rule governs, as the MCP server returns it in a `tools/list` result: an object with the tool&#x27;s `name` and its `inputSchema`, a JSON Schema. `name` must match the tool in the policy&#x27;s `mcp_tools`. The server reads `inputSchema` to derive `parameters`, and stores the definition so that an update can change `expression` alone. Other members of the object are kept but not read.
+      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+    },
+  },
   &quot;updateTime&quot;: &quot;A String&quot;, # Output only. Timestamp when this SemanticGovernancePolicy was last updated.
 }
 
-  ignoreConflicts: boolean, Optional. Optional. If true, the policy is updated without running the conflict check, even if the result conflicts with other policies on its agent. `policy_analysis.state` is then SKIPPED, because the check didn&#x27;t run. If false, the check runs when it&#x27;s enabled for the project and the update changes `natural_language_constraint`, `mcp_tools` or `agent`, and a conflict fails the operation. Set it after an operation failed with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND.
+  ignoreConflicts: boolean, Optional. Optional. If true, the policy is updated without running the conflict check, even if the result conflicts with other policies on its agent. `policy_analysis.state` is then SKIPPED, because the check didn&#x27;t run. If false, the check runs when it&#x27;s enabled for the project and the update changes `natural_language_constraint`, `mcp_tools` or `agent`, and a conflict fails the operation. The check compares only policies that set `natural_language_constraint`. Set it after an operation failed with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND.
   updateMask: string, Optional. `update_mask` is used to specify the fields to be overwritten in the SemanticGovernancePolicy resource by the update. The fields specified in the `update_mask` are relative to the resource, not the full request. A field will be overwritten if it is in the mask. If the mask is not present, then all fields that are populated in the request message will be overwritten. Set the `update_mask` to `*` to override all fields.
+  validateOnly: boolean, Optional. If true, validate the request as the update would, and fail as the update would fail, but don&#x27;t update the policy. The conflict check doesn&#x27;t run, so a request that passes validation can still fail with SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND. On success, returns a done operation whose response is the policy as it would be after the update, with the policy&#x27;s current etag. The operation is not stored, so getting it by name returns `NOT_FOUND`.
   x__xgafv: string, V1 error format.
     Allowed values
       1 - v1 error format

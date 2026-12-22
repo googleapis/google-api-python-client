@@ -259,6 +259,10 @@
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/businessprofileperformance_v1.html)
 
 
+## businessprofilereviews
+* [v1alpha](http://googleapis.github.io/google-api-python-client/docs/dyn/businessprofilereviews_v1alpha.html)
+
+
 ## calendar
 * [v3](http://googleapis.github.io/google-api-python-client/docs/dyn/calendar_v3.html)
 
@@ -1406,6 +1410,10 @@
 
 ## walletobjects
 * [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/walletobjects_v1.html)
+
+
+## weather
+* [v1](http://googleapis.github.io/google-api-python-client/docs/dyn/weather_v1.html)
 
 
 ## webcontentpublisher

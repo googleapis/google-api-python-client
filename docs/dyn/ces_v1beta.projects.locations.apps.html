@@ -241,6 +241,9 @@ h1, h2, h3 {
 <p class="toc_element">
   <code><a href="#testPersonaVoice">testPersonaVoice(app, body=None, x__xgafv=None)</a></code></p>
 <p class="firstline">Tests the voice of a persona. Also accepts a default persona.</p>
+<p class="toc_element">
+  <code><a href="#testRedaction">testRedaction(app, body=None, x__xgafv=None)</a></code></p>
+<p class="firstline">Tests how the app's redaction settings redact the given conversation turns. Uses the same redaction step as live sessions, but nothing is stored or logged.</p>
 <h3>Method Details</h3>
 <div class="method">
     <code class="details" id="chatAiAssistant">chatAiAssistant(app, body=None, x__xgafv=None)</code>
@@ -1688,6 +1691,7 @@ Args:
       },
       &quot;productSearchConfig&quot;: { # Configuration specific to the PRODUCT_SEARCH tool. # Optional. Configuration specific to the PRODUCT_SEARCH tool.
         &quot;enableDynamicResultLimits&quot;: True or False, # Optional. Whether to expose `max_results_per_input` in the tool schema so the LLM can dynamically request more or fewer results.
+        &quot;enablePdpGenderFilter&quot;: True or False, # Optional. If true, on a product page, `SAME_CATEGORY_ALTERNATIVES` and `COMPLEMENTARY` searches (without an explicit gender filter or keyword) drop items whose `gender` is a different specific gender than the viewed product&#x27;s.
         &quot;enforceSingleCategoryPerInput&quot;: True or False, # Optional. Whether to instruct the model in the tool and field descriptions to send at most one product category per search input.
         &quot;filterConfig&quot;: { # Configuration for structured filters in product search. # Optional. Configuration for structured filters. When unset or empty, the `filters` field is hidden from the tool input schema.
           &quot;supportedAttributes&quot;: [ # Optional. The list of attributes that can be used for filtering.
@@ -1707,6 +1711,10 @@ Args:
           &quot;A String&quot;,
         ],
         &quot;noResultsFormatInstruction&quot;: &quot;A String&quot;, # Optional. Instructions for formatting the output when no results are found.
+        &quot;pdpPriceBandFilter&quot;: { # Price band applied to PDP same-category alternatives searches, relative to the viewed product&#x27;s price. # Optional. If set, on a product page, results for same-category alternatives searches (`purpose: SAME_CATEGORY_ALTERNATIVES`) keep only in-stock items priced within the band before they reach the LLM. Skipped when `user_price_limit` is set.
+          &quot;maxMultiplier&quot;: 3.14, # Optional. Highest kept price, as a multiple of the viewed product&#x27;s price.
+          &quot;minMultiplier&quot;: 3.14, # Optional. Lowest kept price, as a multiple of the viewed product&#x27;s price.
+        },
         &quot;productSearchProgressiveFormatInstruction&quot;: &quot;A String&quot;, # Optional. Instructions for formatting the output when this tool returns products.
         &quot;returnFacets&quot;: True or False, # Optional. Whether to expose `return_facets` in the tool input schema and preserve it during request sanitization and output post-processing.
       },
@@ -1801,7 +1809,7 @@ Args:
     &quot;timeout&quot;: &quot;A String&quot;, # Optional. The timeout for the tool execution. If not set, the default timeout is 30 seconds for `SYNCHRONOUS` tools and 60 seconds for `ASYNCHRONOUS` tools.
     &quot;toolFakeConfig&quot;: { # Configuration for tool behavior in fake mode. # Optional. Configuration for tool behavior in fake mode.
       &quot;codeBlock&quot;: { # A code block to be executed instead of a real tool call. # Optional. Code block which will be executed instead of a real tool call.
-        &quot;pythonCode&quot;: &quot;A String&quot;, # Required. Python code which will be invoked in tool fake mode. Expected Python function signature - To catch all tool calls: def fake_tool_call(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: To catch a specific tool call: def fake_{tool_id}(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: If the function returns None, the real tool will be invoked instead.
+        &quot;pythonCode&quot;: &quot;A String&quot;, # Required. Python code which will be invoked in tool fake mode. Expected Python function signature - To catch all tool calls: def fake_tool_call(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: To catch a specific tool call: def fake_{tool_id}(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: If the function returns None, an empty dictionary ({}) will be returned.
       },
       &quot;enableFakeMode&quot;: True or False, # Optional. Whether the tool is using fake mode.
     },
@@ -2093,7 +2101,7 @@ Args:
     &quot;timeout&quot;: &quot;A String&quot;, # Optional. The timeout for the toolset execution. If not set, the default timeout is 30 seconds for `SYNCHRONOUS` toolsets and 60 seconds for `ASYNCHRONOUS` toolsets.
     &quot;toolFakeConfig&quot;: { # Configuration for tool behavior in fake mode. # Optional. Configuration for tools behavior in fake mode.
       &quot;codeBlock&quot;: { # A code block to be executed instead of a real tool call. # Optional. Code block which will be executed instead of a real tool call.
-        &quot;pythonCode&quot;: &quot;A String&quot;, # Required. Python code which will be invoked in tool fake mode. Expected Python function signature - To catch all tool calls: def fake_tool_call(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: To catch a specific tool call: def fake_{tool_id}(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: If the function returns None, the real tool will be invoked instead.
+        &quot;pythonCode&quot;: &quot;A String&quot;, # Required. Python code which will be invoked in tool fake mode. Expected Python function signature - To catch all tool calls: def fake_tool_call(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: To catch a specific tool call: def fake_{tool_id}(tool: Tool, input: dict[str, Any], callback_context: CallbackContext) -&gt; Optional[dict[str, Any]]: If the function returns None, an empty dictionary ({}) will be returned.
       },
       &quot;enableFakeMode&quot;: True or False, # Optional. Whether the tool is using fake mode.
     },
@@ -4255,6 +4263,7 @@ Args:
   &quot;app&quot;: &quot;A String&quot;, # Required. The app to evaluate. Format: `projects/{project}/locations/{location}/apps/{app}`
   &quot;appVersion&quot;: &quot;A String&quot;, # Optional. The app version to evaluate. At most one of `app_version` or `deployment` can be set. Format: `projects/{project}/locations/{location}/apps/{app}/versions/{version}`
   &quot;config&quot;: { # EvaluationConfig configures settings for running the evaluation. # Optional. The configuration to use for the run.
+    &quot;enableRedactionEvaluation&quot;: True or False, # Optional. Whether to evaluate redaction. If true, golden evaluations whose turns set redaction_expectation also redact the replayed turns (the user input and the agent&#x27;s actual responses) with the app&#x27;s redaction settings, without storing anything, and check the redacted turns against the expectations. Turns that were not replayed are redacted as written in the golden.
     &quot;evaluationChannel&quot;: &quot;A String&quot;, # Optional. The channel to evaluate.
     &quot;inputAudioConfig&quot;: { # InputAudioConfig configures how the CES agent should interpret the incoming audio data. # Optional. Configuration for processing the input audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the input audio data.
@@ -4264,6 +4273,11 @@ Args:
     &quot;outputAudioConfig&quot;: { # OutputAudioConfig configures how the CES agent should synthesize outgoing audio responses. # Optional. Configuration for generating the output audio.
       &quot;audioEncoding&quot;: &quot;A String&quot;, # Required. The encoding of the output audio data.
       &quot;sampleRateHertz&quot;: 42, # Required. The sample rate (in Hertz) of the output audio data.
+    },
+    &quot;redactionConfigOverride&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Redaction settings to evaluate instead of the app&#x27;s saved settings, for example to try a template before saving it. Used only when `enable_redaction_evaluation` is true. `enable_redaction` is ignored: the turns are always redacted.
+      &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
+      &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+      &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
     },
     &quot;toolCallBehaviour&quot;: &quot;A String&quot;, # Optional. Specifies whether the evaluation should use real tool calls or fake tools.
   },
@@ -4394,6 +4408,212 @@ Returns:
 
     { # Response message for EvaluationService.TestPersonaVoice.
   &quot;audio&quot;: &quot;A String&quot;, # The audio data bytes of the synthesized voice.
+}</pre>
+</div>
+
+<div class="method">
+    <code class="details" id="testRedaction">testRedaction(app, body=None, x__xgafv=None)</code>
+  <pre>Tests how the app&#x27;s redaction settings redact the given conversation turns. Uses the same redaction step as live sessions, but nothing is stored or logged.
+
+Args:
+  app: string, Required. The resource name of the app whose redaction settings are applied. Format: `projects/{project}/locations/{location}/apps/{app}` (required)
+  body: object, The request body.
+    The object takes the form of:
+
+{ # Request message for AgentService.TestRedaction.
+  &quot;draft&quot;: { # Configuration for draft redaction tested inline before saving to Cloud DLP. Uses Google Cloud DLP REST JSON schemas in `google.protobuf.Struct` (AIP-215). # Optional. Draft redaction configuration to test inline before saving. Takes precedence over redaction_config_override.
+    &quot;deidentifyConfig&quot;: { # Optional. Cloud DLP DeidentifyConfig in REST JSON format.
+      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+    },
+    &quot;inspectConfig&quot;: { # Optional. Cloud DLP InspectConfig in REST JSON format.
+      &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+    },
+  },
+  &quot;redactionConfigOverride&quot;: { # Configuration to instruct how sensitive data should be handled. # Optional. Redaction settings to use instead of the app&#x27;s saved settings, for example to try a new template before saving it. `enable_redaction` is ignored: the turns are always redacted.
+    &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) deidentify template name to instruct on how to de-identify content. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
+    &quot;enableRedaction&quot;: True or False, # Optional. If `true`, redaction will be applied in various logging scenarios, including conversation history, Cloud Logging and audio recording.
+    &quot;inspectTemplate&quot;: &quot;A String&quot;, # Optional. [DLP](https://cloud.google.com/dlp/docs) inspect template name to configure detection of sensitive data types. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
+  },
+  &quot;turns&quot;: [ # Required. The turns to redact, in conversation order. Earlier turns are used as context when redacting later turns, as in a live session. At most 50 turns, and the request must be at most 500 KB.
+    { # A conversation turn to redact.
+      &quot;messages&quot;: [ # Required. The messages of the turn, in order. Supported chunk types are `text`, `transcript`, `tool_call`, `tool_response`, `payload`, `updated_variables` and `default_variables`.
+        { # A message within a conversation.
+          &quot;chunks&quot;: [ # Optional. Content of the message as a series of chunks.
+            { # A chunk of content within a message.
+              &quot;agentTransfer&quot;: { # Represents an event indicating the transfer of a conversation to a different agent. # Optional. Agent transfer event.
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the agent.
+                &quot;targetAgent&quot;: &quot;A String&quot;, # Required. The agent to which the conversation is being transferred. The agent will handle the conversation from this point forward. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
+              },
+              &quot;blob&quot;: { # Represents a blob input or output in the conversation. # Optional. Blob data.
+                &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the blob.
+                &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
+              },
+              &quot;defaultVariables&quot;: { # A struct represents default variables at the start of the conversation, keyed by variable names.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+              &quot;image&quot;: { # Represents an image input or output in the conversation. # Optional. Image data.
+                &quot;altText&quot;: &quot;A String&quot;, # Optional. The alternative text for the image.
+                &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
+                &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
+              },
+              &quot;payload&quot;: { # Optional. Custom payload data.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+              &quot;text&quot;: &quot;A String&quot;, # Optional. Text data.
+              &quot;toolCall&quot;: { # Request for the client or the agent to execute the specified tool. # Optional. Tool execution request.
+                &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                &quot;args&quot;: { # Optional. The input parameters and values for the tool in JSON object format.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
+                &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
+                &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
+                  &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                  &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                },
+              },
+              &quot;toolResponse&quot;: { # The execution result of a specific tool from the client or the agent. # Optional. Tool execution response.
+                &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                &quot;id&quot;: &quot;A String&quot;, # Optional. The matching ID of the tool call the response is for.
+                &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
+                &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
+                  &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                  &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                },
+              },
+              &quot;transcript&quot;: &quot;A String&quot;, # Optional. Transcript associated with the audio.
+              &quot;updatedVariables&quot;: { # A struct represents variables that were updated in the conversation, keyed by variable names.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+            },
+          ],
+          &quot;eventTime&quot;: &quot;A String&quot;, # Optional. Timestamp when the message was sent or received. Should not be used if the message is part of an example.
+          &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
+        },
+      ],
+    },
+  ],
+}
+
+  x__xgafv: string, V1 error format.
+    Allowed values
+      1 - v1 error format
+      2 - v2 error format
+
+Returns:
+  An object of the form:
+
+    { # Response message for AgentService.TestRedaction.
+  &quot;redactedTurns&quot;: [ # The redacted turns, in the same order as the request.
+    { # A redacted turn.
+      &quot;dlpError&quot;: { # The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors). # The error Cloud DLP returned for this turn, when `outcome.status` is a fail-open or fail-closed status. This is part of the test result (it explains what a live session would store), not a failure of this request.
+        &quot;code&quot;: 42, # The status code, which should be an enum value of google.rpc.Code.
+        &quot;details&quot;: [ # A list of messages that carry the error details. There is a common set of message types for APIs to use.
+          {
+            &quot;a_key&quot;: &quot;&quot;, # Properties of the object. Contains field @type with type URL.
+          },
+        ],
+        &quot;message&quot;: &quot;A String&quot;, # A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
+      },
+      &quot;messages&quot;: [ # The redacted messages, in the same order as the request.
+        { # A message within a conversation.
+          &quot;chunks&quot;: [ # Optional. Content of the message as a series of chunks.
+            { # A chunk of content within a message.
+              &quot;agentTransfer&quot;: { # Represents an event indicating the transfer of a conversation to a different agent. # Optional. Agent transfer event.
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the agent.
+                &quot;targetAgent&quot;: &quot;A String&quot;, # Required. The agent to which the conversation is being transferred. The agent will handle the conversation from this point forward. Format: `projects/{project}/locations/{location}/apps/{app}/agents/{agent}`
+              },
+              &quot;blob&quot;: { # Represents a blob input or output in the conversation. # Optional. Blob data.
+                &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the blob.
+                &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data.
+              },
+              &quot;defaultVariables&quot;: { # A struct represents default variables at the start of the conversation, keyed by variable names.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+              &quot;image&quot;: { # Represents an image input or output in the conversation. # Optional. Image data.
+                &quot;altText&quot;: &quot;A String&quot;, # Optional. The alternative text for the image.
+                &quot;data&quot;: &quot;A String&quot;, # Required. Raw bytes of the image.
+                &quot;mimeType&quot;: &quot;A String&quot;, # Required. The IANA standard MIME type of the source data. Supported image types includes: * image/png * image/jpeg * image/webp
+              },
+              &quot;payload&quot;: { # Optional. Custom payload data.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+              &quot;text&quot;: &quot;A String&quot;, # Optional. Text data.
+              &quot;toolCall&quot;: { # Request for the client or the agent to execute the specified tool. # Optional. Tool execution request.
+                &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                &quot;args&quot;: { # Optional. The input parameters and values for the tool in JSON object format.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                &quot;id&quot;: &quot;A String&quot;, # Optional. The unique identifier of the tool call. If populated, the client should return the execution result with the matching ID in ToolResponse.
+                &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app this call targets, derived by the assistant from the call&#x27;s resource arguments: an app resource name, `PROJECT` for location-scoped tools, or empty for session-local tools. Set only in project-scoped assistant sessions.
+                &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool to execute.
+                  &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                  &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                },
+              },
+              &quot;toolResponse&quot;: { # The execution result of a specific tool from the client or the agent. # Optional. Tool execution response.
+                &quot;agentName&quot;: &quot;A String&quot;, # Output only. Human-readable name of the agent that issued this call, e.g. &quot;Contract Architect&quot;. Empty when the root agent issued it.
+                &quot;displayName&quot;: &quot;A String&quot;, # Output only. Display name of the tool.
+                &quot;id&quot;: &quot;A String&quot;, # Optional. The matching ID of the tool call the response is for.
+                &quot;parentToolCallId&quot;: &quot;A String&quot;, # Output only. The id of the tool call that caused this one, when it was issued by a sub-agent working on behalf of a parent call. Empty for top-level calls. Lets a client group a sub-agent&#x27;s work under the call that started it instead of rendering every step as a sibling.
+                &quot;response&quot;: { # Required. The tool execution result in JSON object format. Use &quot;output&quot; key to specify tool response and &quot;error&quot; key to specify error details (if any). If &quot;output&quot; and &quot;error&quot; keys are not specified, then whole &quot;response&quot; is treated as tool execution result.
+                  &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+                },
+                &quot;targetApp&quot;: &quot;A String&quot;, # Output only. The app the executed tool targeted; mirrors ToolCall.target_app.
+                &quot;tool&quot;: &quot;A String&quot;, # Optional. The name of the tool to execute. Format: `projects/{project}/locations/{location}/apps/{app}/tools/{tool}`
+                &quot;toolsetTool&quot;: { # A tool that is created from a toolset. # Optional. The toolset tool that got executed.
+                  &quot;toolId&quot;: &quot;A String&quot;, # Optional. The tool ID to filter the tools to retrieve the schema for.
+                  &quot;toolset&quot;: &quot;A String&quot;, # Required. The resource name of the Toolset from which this tool is derived. Format: `projects/{project}/locations/{location}/apps/{app}/toolsets/{toolset}`
+                },
+              },
+              &quot;transcript&quot;: &quot;A String&quot;, # Optional. Transcript associated with the audio.
+              &quot;updatedVariables&quot;: { # A struct represents variables that were updated in the conversation, keyed by variable names.
+                &quot;a_key&quot;: &quot;&quot;, # Properties of the object.
+              },
+            },
+          ],
+          &quot;eventTime&quot;: &quot;A String&quot;, # Optional. Timestamp when the message was sent or received. Should not be used if the message is part of an example.
+          &quot;role&quot;: &quot;A String&quot;, # Optional. The role within the conversation, e.g., user, agent.
+        },
+      ],
+      &quot;outcome&quot;: { # A content-free summary of how Cloud DLP redacted one conversation turn: what was stored, and why. It holds enums, codes, counts and the names of the DLP templates used, never conversation content. The runtime records it on each stored turn (in the root span attributes, under `redaction`), and redaction test APIs return it for each turn they redact, so both report the same outcome. # What a live session would store for this turn: the redaction status and content-free counts, the same summary that is recorded on stored turns.
+        &quot;configType&quot;: &quot;A String&quot;, # Which redaction configuration the app uses.
+        &quot;deidentifyTemplate&quot;: &quot;A String&quot;, # Output only. [DLP](https://cloud.google.com/dlp/docs) de-identify template that chooses how to transform what is detected. Empty when the turn used the CES default transformation. Format: `projects/{project}/locations/{location}/deidentifyTemplates/{deidentify_template}`
+        &quot;findings&quot;: { # Counts of content that Cloud DLP transformed, by info type. # Successful transformations by info type. Not set when the request shape makes the counts unreliable, for example without cross-turn conversation redaction, where earlier turns are inspected again.
+          &quot;counts&quot;: { # Successful transformations per info type. Only info types in the CES default inspect configuration are named; all others are counted under `OTHER`, so customer-defined info type names are never recorded.
+            &quot;a_key&quot;: &quot;A String&quot;,
+          },
+        },
+        &quot;inspectTemplate&quot;: &quot;A String&quot;, # Output only. [DLP](https://cloud.google.com/dlp/docs) inspect template that chooses what to detect. Empty when the turn used the CES default detection. Format: `projects/{project}/locations/{location}/inspectTemplates/{inspect_template}`
+        &quot;status&quot;: &quot;A String&quot;, # The most severe status across `surfaces`, or `OK`.
+        &quot;surfaces&quot;: [ # The outcome of each surface that had a failure, dropped content, or untransformed findings.
+          { # The outcome of one surface.
+            &quot;errorCode&quot;: 42, # The canonical error code (a `google.rpc.Code` value) of the failure behind `status`, or 0 when nothing failed with an error, for example for a malformed response.
+            &quot;failureCause&quot;: &quot;A String&quot;, # The cause of the failure behind `status`, if any.
+            &quot;failureScope&quot;: &quot;A String&quot;, # How much of the surface&#x27;s content the failure affected, if any.
+            &quot;status&quot;: &quot;A String&quot;, # What was stored for the surface&#x27;s content.
+            &quot;surface&quot;: &quot;A String&quot;, # The surface.
+          },
+        ],
+        &quot;untransformedFindings&quot;: &quot;A String&quot;, # The number of findings that Cloud DLP reported but left untransformed, for example because the de-identify template has no transformation for their info type.
+        &quot;valuesCleared&quot;: 42, # The number of text values replaced with `[REDACTED]` because Cloud DLP failed.
+        &quot;valuesDropped&quot;: 42, # The number of text values replaced with a placeholder, without being sent to Cloud DLP, because they were too large.
+        &quot;valuesKeptPlaintext&quot;: 42, # The number of text values (message text or structured fields) stored unredacted because Cloud DLP failed or returned no result for them.
+      },
+    },
+  ],
 }</pre>
 </div>
 
