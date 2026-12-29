@@ -337,6 +337,33 @@ class TestMediaIoBaseUpload(unittest.TestCase):
         self.assertEqual(b"PNG", upload.getbytes(1, 3))
         f.close()
 
+    def test_media_io_base_upload_resume_unlimited_chunksize_headers(self):
+        # A resumed single-chunk upload must describe the whole remainder of the
+        # stream, not a range that is short by resumable_progress bytes.
+        fd = io.BytesIO(b"0123456789")
+        upload = MediaIoBaseUpload(
+            fd=fd, mimetype="text/plain", chunksize=-1, resumable=True
+        )
+        request = HttpRequest(
+            http=None,
+            postproc=lambda resp, content: content,
+            uri="https://upload.example.com/initiate",
+            method="PUT",
+            body=None,
+            headers={},
+            resumable=upload,
+        )
+        # The server accepted the first five bytes on an earlier attempt.
+        request.resumable_uri = "https://upload.example.com/session"
+        request.resumable_progress = 5
+
+        http = HttpMockSequence([({"status": "200"}, "")])
+        request.next_chunk(http=http)
+
+        _, _, _, headers = http.request_sequence[0]
+        self.assertEqual("bytes 5-9/10", headers["Content-Range"])
+        self.assertEqual("5", headers["Content-Length"])
+
     def test_media_io_base_upload_serializable(self):
         f = open(datafile("small.png"), "rb")
         upload = MediaIoBaseUpload(fd=f, mimetype="image/png")
