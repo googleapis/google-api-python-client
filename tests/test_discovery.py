@@ -293,6 +293,33 @@ class Utilities(unittest.TestCase):
 
         parameters = _fix_up_parameters(method_desc, {}, "POST", dummy_schema)
 
+    def test_fix_up_parameters_keeps_method_parameter(self):
+        # A parameter the method declares itself is the specific definition, so
+        # neither the global parameter of the same name nor a
+        # STACK_QUERY_PARAMETERS default replaces it.
+        method_key = {
+            "location": "path",
+            "pattern": "^projects/[^/]+/keys/[^/]+$",
+            "required": True,
+            "type": "string",
+        }
+        method_trace = {"enum": ["off", "on"], "location": "query", "type": "string"}
+        method_desc = {
+            "httpMethod": "GET",
+            "path": "v1/{+key}:retrieveLegacySecretKey",
+            "parameters": {
+                "key": copy.deepcopy(method_key),
+                "trace": copy.deepcopy(method_trace),
+            },
+        }
+        root_desc = {"parameters": {"key": {"location": "query", "type": "string"}}}
+
+        parameters = _fix_up_parameters(method_desc, root_desc, "GET", {})
+
+        self.assertEqual(method_key, parameters["key"])
+        self.assertEqual(method_trace, parameters["trace"])
+        self.assertEqual(STACK_QUERY_PARAMETER_DEFAULT_VALUE, parameters["strict"])
+
     def _base_fix_up_method_description_test(
         self,
         method_desc,
@@ -2103,6 +2130,55 @@ class Discovery(unittest.TestCase):
             self.fail()
         except TypeError as e:
             self.assertTrue("unexpected" in str(e))
+
+    def test_method_parameter_pattern_survives_global_parameter(self):
+        # recaptchaenterprise.projects.keys.retrieveLegacySecretKey declares a
+        # required path parameter named "key", the same name as the global API
+        # key parameter. Its pattern is the only check on a value that reserved
+        # expansion puts into the request path unencoded.
+        discovery = {
+            "kind": "discovery#restDescription",
+            "name": "recaptchaenterprise",
+            "version": "v1",
+            "rootUrl": "https://recaptchaenterprise.googleapis.com/",
+            "servicePath": "",
+            "parameters": {"key": {"location": "query", "type": "string"}},
+            "schemas": {"SecretKey": {"id": "SecretKey", "type": "object"}},
+            "resources": {
+                "keys": {
+                    "methods": {
+                        "retrieveLegacySecretKey": {
+                            "id": "recaptchaenterprise.keys.retrieveLegacySecretKey",
+                            "httpMethod": "GET",
+                            "path": "v1/{+key}:retrieveLegacySecretKey",
+                            "parameterOrder": ["key"],
+                            "parameters": {
+                                "key": {
+                                    "location": "path",
+                                    "pattern": "^projects/[^/]+/keys/[^/]+$",
+                                    "required": True,
+                                    "type": "string",
+                                }
+                            },
+                            "response": {"$ref": "SecretKey"},
+                        }
+                    }
+                }
+            },
+        }
+        service = build_from_document(json.dumps(discovery), http=HttpMockSequence([]))
+
+        request = service.keys().retrieveLegacySecretKey(key="projects/p/keys/k")
+        self.assertEqual(
+            "https://recaptchaenterprise.googleapis.com/v1/projects/p/keys/k"
+            ":retrieveLegacySecretKey?alt=json",
+            request.uri,
+        )
+
+        with self.assertRaises(TypeError):
+            service.keys().retrieveLegacySecretKey(key="../../v1/projects/o/keys/k")
+        with self.assertRaises(TypeError):
+            service.keys().retrieveLegacySecretKey()
 
     def _check_query_types(self, request):
         parsed = urllib.parse.urlparse(request.uri)
