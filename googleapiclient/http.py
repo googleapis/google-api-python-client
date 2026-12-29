@@ -1149,7 +1149,11 @@ class HttpRequest(object):
             data = self.resumable.stream()
             if self.resumable.chunksize() == -1:
                 data.seek(self.resumable_progress)
-                chunk_end = self.resumable.size() - self.resumable_progress - 1
+                # The chunk runs to the last byte of the stream. Subtracting
+                # resumable_progress here as well would describe a range that
+                # is short by that many bytes, and the matching Content-Length
+                # would truncate the body on every resumed attempt.
+                chunk_end = self.resumable.size() - 1
             else:
                 # Doing chunking with a stream, so wrap a slice of the stream.
                 data = _StreamSlice(
