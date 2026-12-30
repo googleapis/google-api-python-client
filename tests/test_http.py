@@ -488,24 +488,26 @@ class TestMediaIoBaseDownload(unittest.TestCase):
     def test_download_completes_short_writes_across_chunks(self):
         class ShortWriter(io.BytesIO):
             def write(self, data):
+                if not isinstance(data, bytes):
+                    raise TypeError("this writer only accepts bytes")
                 return super().write(data[:2])
 
         output = ShortWriter()
         self.request.http = HttpMockSequence(
             [
-                ({"status": "206", "content-range": "bytes 0-4/8"}, b"abcde"),
-                ({"status": "206", "content-range": "bytes 5-7/8"}, b"fgh"),
+                ({"status": "206", "content-range": "bytes 0-6/10"}, b"abcdefg"),
+                ({"status": "206", "content-range": "bytes 7-9/10"}, b"hij"),
             ]
         )
-        download = MediaIoBaseDownload(output, self.request, chunksize=5)
+        download = MediaIoBaseDownload(output, self.request, chunksize=7)
         progress, done = download.next_chunk()
         self.assertFalse(done)
-        self.assertEqual(output.getvalue(), b"abcde")
-        self.assertEqual(progress.resumable_progress, 5)
+        self.assertEqual(output.getvalue(), b"abcdefg")
+        self.assertEqual(progress.resumable_progress, 7)
         progress, done = download.next_chunk()
         self.assertTrue(done)
         self.assertEqual(progress.progress(), 1.0)
-        self.assertEqual(output.getvalue(), b"abcdefgh")
+        self.assertEqual(output.getvalue(), b"abcdefghij")
 
     @parameterized.expand([(0,), (-1,), (4,), (None,)])
     def test_download_does_not_count_unwritten_bytes(self, count):
@@ -525,6 +527,7 @@ class TestMediaIoBaseDownload(unittest.TestCase):
         [
             ([2, OSError("disk full"), 3], OSError),
             ([BlockingIOError(11, "would block", 2), 3], BlockingIOError),
+            ([2, BlockingIOError(11, "would block"), 3], BlockingIOError),
         ]
     )
     def test_download_retries_from_the_first_unwritten_byte(self, writes, error):

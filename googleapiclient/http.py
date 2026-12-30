@@ -872,13 +872,13 @@ class MediaIoBaseDownload(object):
     def _write_chunk(self, content):
         """Advance the next Range request only by bytes accepted by the writer."""
         offset = 0
-        while offset < len(content):
-            data = content if not offset else memoryview(content)[offset:]
+        data = content
+        while data:
             try:
                 written = self._fd.write(data)
             except BlockingIOError as error:
                 # Buffered streams may have accepted part of the write.
-                accepted = getattr(error, "characters_written", 0)
+                accepted = getattr(error, "characters_written", 0) or 0
                 if 0 < accepted <= len(data):
                     self._progress += accepted
                 raise
@@ -892,6 +892,9 @@ class MediaIoBaseDownload(object):
                 raise OSError("Invalid download write count: %r" % (written,))
             offset += written
             self._progress += written
+            # Keep passing bytes without copying the entire remaining chunk
+            # on every short write. Grow the slice as the writer catches up.
+            data = content[offset : offset + 2 * written]
 
 
 class _StreamSlice(object):
