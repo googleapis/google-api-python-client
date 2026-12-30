@@ -809,6 +809,8 @@ class MediaIoBaseDownload(object):
              downloaded or the total size of the media is unknown.
 
         Raises:
+          OSError if the destination cannot make progress or returns an
+            invalid write count.
           googleapiclient.errors.HttpError if the response was not a 2xx.
           httplib2.HttpLib2Error if a transport error has occurred.
           google.api_core.universe.UniverseMismatchError if the credentials
@@ -841,8 +843,7 @@ class MediaIoBaseDownload(object):
         if resp.status in [200, 206]:
             if "content-location" in resp and resp["content-location"] != self._uri:
                 self._uri = resp["content-location"]
-            self._progress += len(content)
-            self._fd.write(content)
+            self._write_chunk(content)
 
             if "content-range" in resp:
                 content_range = resp["content-range"]
@@ -867,6 +868,33 @@ class MediaIoBaseDownload(object):
                     self._done,
                 )
         raise HttpError(resp, content, uri=self._uri)
+
+    def _write_chunk(self, content):
+        """Advance the next Range request only by bytes accepted by the writer."""
+        offset = 0
+        data = content
+        while data:
+            try:
+                written = self._fd.write(data)
+            except BlockingIOError as error:
+                # Buffered streams may have accepted part of the write.
+                accepted = getattr(error, "characters_written", 0) or 0
+                if 0 < accepted <= len(data):
+                    self._progress += accepted
+                raise
+            if written is None:
+                # Raw non-blocking streams use None to signal a blocked write.
+                # Some custom sinks consume the whole chunk without a count.
+                if offset or isinstance(self._fd, io.RawIOBase):
+                    raise BlockingIOError("Download destination would block")
+                written = len(content)
+            if type(written) is not int or not 0 < written <= len(data):
+                raise OSError("Invalid download write count: %r" % (written,))
+            offset += written
+            self._progress += written
+            # Keep passing bytes without copying the entire remaining chunk
+            # on every short write. Grow the slice as the writer catches up.
+            data = content[offset : offset + 2 * written]
 
 
 class _StreamSlice(object):
