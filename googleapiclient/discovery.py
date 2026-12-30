@@ -993,6 +993,93 @@ def _urljoin(base, url):
     return new_base + new_url
 
 
+_DISALLOWED_RESERVED_ESCAPES = ("%2e", "%2f", "%5c", "%3f", "%23", "%00")
+_RESERVED_PATH_DELIMITERS = ("?", "#", "&", "{", "}")
+
+
+def _template_vars(template):
+    """Return (all_vars, reserved_vars) referenced in RFC 6570 URI template."""
+    all_vars = set()
+    reserved_vars = set()
+    for match in URITEMPLATE.finditer(template):
+        expr = match.group(0)[1:-1]
+        is_reserved = expr.startswith("+")
+        for varname in VARNAME.findall(expr):
+            all_vars.add(varname)
+            if is_reserved:
+                reserved_vars.add(varname)
+    return all_vars, reserved_vars
+
+
+def _validate_path_param_value(param_name, value, is_reserved):
+    """Validate a single path parameter value before URI template expansion."""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _validate_path_param_value(param_name, item, is_reserved)
+        return
+
+    text = value if isinstance(value, str) else str(value)
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text) or "\\" in text:
+        raise ValueError(
+            'Path parameter "%s" contains disallowed control or backslash characters.'
+            % param_name
+        )
+
+    for segment in text.split("/"):
+        if segment.split(";", 1)[0] in (".", ".."):
+            raise ValueError(
+                'Path parameter "%s" must not contain dot-segment traversal.'
+                % param_name
+            )
+
+    if is_reserved:
+        lowered = text.lower()
+        if any(seq in lowered for seq in _DISALLOWED_RESERVED_ESCAPES):
+            raise ValueError(
+                'Path parameter "%s" contains disallowed percent-encoded characters.'
+                % param_name
+            )
+        if text.startswith("/") or "//" in text:
+            raise ValueError(
+                'Path parameter "%s" contains an invalid leading or empty path segment.'
+                % param_name
+            )
+        if any(delim in text for delim in _RESERVED_PATH_DELIMITERS):
+            raise ValueError(
+                'Path parameter "%s" contains disallowed query or fragment delimiters.'
+                % param_name
+            )
+
+
+def _validate_path_params(path_template, params):
+    """Validate only parameters referenced by path_template before expansion."""
+    all_vars, reserved_vars = _template_vars(path_template)
+    for param_name, value in params.items():
+        if param_name in all_vars:
+            _validate_path_param_value(param_name, value, param_name in reserved_vars)
+
+
+def _validate_expanded_url(final_url, base_url, allow_https_upgrade=False):
+    """Verify the constructed request URL retains base origin without dot segments or fragments."""
+    parsed_base = urllib.parse.urlparse(base_url)
+    parsed_final = urllib.parse.urlparse(final_url)
+    allowed_schemes = (
+        (parsed_base.scheme, "https") if allow_https_upgrade else (parsed_base.scheme,)
+    )
+    if (
+        parsed_final.netloc != parsed_base.netloc
+        or parsed_final.scheme not in allowed_schemes
+    ):
+        raise ValueError("Expanded request URL escaped the configured base origin.")
+    if parsed_final.fragment or "\\" in parsed_final.path:
+        raise ValueError(
+            "Expanded request URL contains disallowed fragment or backslash."
+        )
+    for segment in parsed_final.path.split("/"):
+        if segment.split(";", 1)[0] in (".", ".."):
+            raise ValueError("Expanded request URL contains dot-segment traversal.")
+
+
 # TODO(dhermes): Convert this class to ResourceMethod and make it callable
 class ResourceMethodParameters(object):
     """Represents the parameters associated with a method.
@@ -1195,8 +1282,14 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
             headers, actual_path_params, actual_query_params, body_value, api_version
         )
 
+        _validate_path_params(pathUrl, params)
         expanded_url = uritemplate.expand(pathUrl, params)
+        if expanded_url.startswith(("http://", "https://", "//")):
+            raise ValueError(
+                "Expanded relative path must not specify an authority or scheme."
+            )
         url = _urljoin(self._baseUrl, expanded_url + query)
+        _validate_expanded_url(url, self._baseUrl)
 
         resumable = None
         multipart_boundary = ""
@@ -1225,9 +1318,11 @@ def createMethod(methodName, methodDesc, rootDesc, schema):
                 raise MediaUploadSizeError("Media larger than: %s" % maxSize)
 
             # Use the media path uri for media uploads
+            _validate_path_params(mediaPathUrl, params)
             expanded_url = uritemplate.expand(mediaPathUrl, params)
             url = _urljoin(self._baseUrl, expanded_url + query)
             url = _fix_up_media_path_base_url(url, self._baseUrl)
+            _validate_expanded_url(url, self._baseUrl, allow_https_upgrade=True)
             if media_upload.resumable():
                 url = _add_query_parameter(url, "uploadType", "resumable")
 
