@@ -485,6 +485,90 @@ class TestMediaIoBaseDownload(unittest.TestCase):
         self.request = zoo.animals().get_media(name="Lion")
         self.fd = io.BytesIO()
 
+    def test_download_completes_short_writes_across_chunks(self):
+        class ShortWriter(io.BytesIO):
+            def write(self, data):
+                return super().write(data[:2])
+
+        output = ShortWriter()
+        self.request.http = HttpMockSequence(
+            [
+                ({"status": "206", "content-range": "bytes 0-4/8"}, b"abcde"),
+                ({"status": "206", "content-range": "bytes 5-7/8"}, b"fgh"),
+            ]
+        )
+        download = MediaIoBaseDownload(output, self.request, chunksize=5)
+        progress, done = download.next_chunk()
+        self.assertFalse(done)
+        self.assertEqual(output.getvalue(), b"abcde")
+        self.assertEqual(progress.resumable_progress, 5)
+        progress, done = download.next_chunk()
+        self.assertTrue(done)
+        self.assertEqual(progress.progress(), 1.0)
+        self.assertEqual(output.getvalue(), b"abcdefgh")
+
+    @parameterized.expand([(0,), (-1,), (4,), (None,)])
+    def test_download_does_not_count_unwritten_bytes(self, count):
+        output = mock.Mock(spec=io.RawIOBase)
+        output.write.side_effect = [2, count]
+        self.request.http = HttpMockSequence(
+            [({"status": "206", "content-range": "bytes 0-4/5"}, b"abcde")]
+        )
+        download = MediaIoBaseDownload(output, self.request, chunksize=5)
+        with self.assertRaises(OSError):
+            download.next_chunk()
+        self.assertEqual(download._progress, 2)
+        self.assertFalse(download._done)
+        self.assertEqual(output.write.call_count, 2)
+
+    @parameterized.expand(
+        [
+            ([2, OSError("disk full"), 3], OSError),
+            ([BlockingIOError(11, "would block", 2), 3], BlockingIOError),
+        ]
+    )
+    def test_download_retries_from_the_first_unwritten_byte(self, writes, error):
+        output = mock.Mock(spec=io.RawIOBase)
+        output.write.side_effect = writes
+        self.request.http = HttpMockSequence(
+            [
+                ({"status": "206", "content-range": "bytes 0-4/5"}, b"abcde"),
+                ({"status": "206", "content-range": "bytes 2-4/5"}, b"cde"),
+            ]
+        )
+        download = MediaIoBaseDownload(output, self.request, chunksize=5)
+        with self.assertRaises(error):
+            download.next_chunk()
+        progress, done = download.next_chunk()
+        self.assertTrue(done)
+        self.assertEqual(progress.resumable_progress, 5)
+        self.assertEqual(
+            self.request.http.request_sequence[-1][-1]["range"], "bytes=2-6"
+        )
+
+    def test_download_raw_stream_would_block_before_writing(self):
+        output = mock.Mock(spec=io.RawIOBase)
+        output.write.return_value = None
+        self.request.http = HttpMockSequence(
+            [({"status": "200", "content-length": "3"}, b"abc")]
+        )
+        download = MediaIoBaseDownload(output, self.request, chunksize=3)
+        with self.assertRaises(BlockingIOError):
+            download.next_chunk()
+        self.assertEqual(download._progress, 0)
+
+    def test_download_supports_writers_without_a_byte_count(self):
+        output = mock.Mock()
+        output.write.return_value = None
+        self.request.http = HttpMockSequence(
+            [({"status": "200", "content-length": "3"}, b"abc")]
+        )
+        download = MediaIoBaseDownload(output, self.request, chunksize=3)
+        progress, done = download.next_chunk()
+        output.write.assert_called_once_with(b"abc")
+        self.assertTrue(done)
+        self.assertEqual(progress.resumable_progress, 3)
+
     def test_media_io_base_download(self):
         self.request.http = HttpMockSequence(
             [
