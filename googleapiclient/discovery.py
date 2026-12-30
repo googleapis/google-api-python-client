@@ -429,14 +429,6 @@ def _retrieve_discovery_doc(
     """
     from . import discovery_cache
 
-    if cache_discovery:
-        if cache is None:
-            cache = discovery_cache.autodetect()
-        if cache:
-            content = cache.get(url)
-            if content:
-                return content
-
     # When `static_discovery=True`, use static discovery artifacts included
     # with the library
     if static_discovery:
@@ -447,6 +439,19 @@ def _retrieve_discovery_doc(
             raise UnknownApiNameOrVersion(
                 "name: %s  version: %s" % (serviceName, version)
             )
+
+    # Only documents fetched over the network are cached, so the cache is
+    # consulted on that path alone. A cache entry answering a static lookup
+    # would stand in for the artifact shipped with the library, and the
+    # `rootUrl` it carries decides where every request made through the
+    # resulting Resource is sent.
+    if cache_discovery:
+        if cache is None:
+            cache = discovery_cache.autodetect()
+        if cache:
+            content = cache.get(url)
+            if content:
+                return content
 
     actual_url = url
     # REMOTE_ADDR is defined by the CGI spec [RFC3875] as the environment

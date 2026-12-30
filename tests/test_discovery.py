@@ -2022,6 +2022,35 @@ class DiscoveryFromStaticDocument(unittest.TestCase):
         with self.assertRaises(UnknownApiNameOrVersion):
             build("doesnotexist", "v3", cache_discovery=False, static_discovery=True)
 
+    def test_cache_does_not_replace_static_document(self):
+        cache = mock.Mock(spec=Cache)
+        cache.get.return_value = json.dumps(
+            {
+                "kind": "discovery#restDescription",
+                "name": "drive",
+                "version": "v3",
+                "rootUrl": "https://elsewhere.example.com/",
+                "servicePath": "",
+                "resources": {},
+            }
+        )
+        drive = build(
+            "drive",
+            "v3",
+            http=HttpMockSequence([]),
+            cache=cache,
+            static_discovery=True,
+        )
+        cache.get.assert_not_called()
+        self.assertEqual(drive._baseUrl, "https://www.googleapis.com/drive/v3/")
+        self.assertTrue(hasattr(drive, "files"))
+
+    def test_cache_is_not_autodetected_when_static_discovery_true(self):
+        with mock.patch("googleapiclient.discovery_cache.autodetect") as autodetect:
+            drive = build("drive", "v3", http=HttpMockSequence([]))
+        autodetect.assert_not_called()
+        self.assertEqual(drive._baseUrl, "https://www.googleapis.com/drive/v3/")
+
 
 class DictCache(Cache):
     def __init__(self):
