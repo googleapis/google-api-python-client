@@ -26,6 +26,7 @@ __author__ = "jcgregorio@google.com (Joe Gregorio)"
 
 import argparse
 import collections
+from html import escape as html_escape
 import json
 import pathlib
 import re
@@ -257,12 +258,9 @@ def method(name, doc):
       name: string, Name of the method.
       doc: string, The methods docstring.
     """
-    import html
-
     params = method_params(doc)
-    doc = html.escape(doc)
     return string.Template(METHOD_TEMPLATE).substitute(
-        name=name, params=params, doc=doc
+        name=html_escape(name), params=html_escape(params), doc=html_escape(doc)
     )
 
 
@@ -290,7 +288,11 @@ def breadcrumbs(path, root_discovery):
         display = p
         if i == 0:
             display = root_discovery.get("title", display)
-        crumbs.append('<a href="{}.html">{}</a>'.format(prefix + p, display))
+        crumbs.append(
+            '<a href="{}.html">{}</a>'.format(
+                html_escape(prefix + p), html_escape(display)
+            )
+        )
         accumulated.append(p)
 
     return " . ".join(crumbs)
@@ -331,7 +333,9 @@ def document_collection(resource, path, root_discovery, discovery, css=CSS):
             if not name.startswith("_") and callable(getattr(resource, name)):
                 href = path + name + ".html"
                 html.append(
-                    string.Template(COLLECTION_LINK).substitute(href=href, name=name)
+                    string.Template(COLLECTION_LINK).substitute(
+                        href=html_escape(href), name=html_escape(name)
+                    )
                 )
 
     if methods:
@@ -342,7 +346,9 @@ def document_collection(resource, path, root_discovery, discovery, css=CSS):
                 firstline = doc.splitlines()[0]
                 html.append(
                     string.Template(METHOD_LINK).substitute(
-                        name=name, params=params, firstline=firstline
+                        name=html_escape(name),
+                        params=html_escape(params),
+                        firstline=html_escape(firstline),
                     )
                 )
 
