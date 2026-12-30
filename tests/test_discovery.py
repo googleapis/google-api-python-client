@@ -2104,6 +2104,106 @@ class Discovery(unittest.TestCase):
         except TypeError as e:
             self.assertTrue("unexpected" in str(e))
 
+    def test_path_params_reject_traversal_and_delimiters(self):
+        self.http = HttpMock(datafile("logging.json"), {"status": "200"})
+        service = build("logging", "v2", http=self.http, static_discovery=False)
+
+        # Reserved {+logName} leaves '/', '?', '#', '.', and percent-escapes unencoded.
+        for bad_log_name in (
+            "projects/p/logs/..",
+            "projects/p/logs/..;foo",
+            "projects/p/logs/%2e%2e",
+            "projects/p/logs/a%2fb",
+            "projects/p/logs/a\\b",
+            "projects/p/logs/a\nb",
+            "projects/p/logs/x?alt=media&",
+            "projects/p/logs/x#",
+        ):
+            with self.assertRaises(ValueError):
+                service.projects().logs().delete(logName=bad_log_name)
+
+        req = service.projects().logs().delete(logName="projects/p/logs/my-log")
+        self.assertEqual(
+            req.uri,
+            "https://logging.googleapis.com/v2/projects/p/logs/my-log?alt=json",
+        )
+
+        # Simple {var} dot-segment traversal and mediaPathUrl upload traversal.
+        doc = {
+            "kind": "discovery#restDescription",
+            "discoveryVersion": "v1",
+            "id": "custom:v1",
+            "name": "custom",
+            "version": "v1",
+            "rootUrl": "https://example.googleapis.com/",
+            "servicePath": "custom/v1/",
+            "resources": {
+                "items": {
+                    "methods": {
+                        "get": {
+                            "id": "custom.items.get",
+                            "path": "items/{itemId}/meta",
+                            "httpMethod": "GET",
+                            "parameters": {
+                                "itemId": {
+                                    "type": "string",
+                                    "required": True,
+                                    "location": "path",
+                                },
+                                "q": {
+                                    "type": "string",
+                                    "location": "query",
+                                },
+                            },
+                            "parameterOrder": ["itemId"],
+                        },
+                        "upload": {
+                            "id": "custom.items.upload",
+                            "path": "items/{+name}",
+                            "httpMethod": "POST",
+                            "parameters": {
+                                "name": {
+                                    "type": "string",
+                                    "required": True,
+                                    "location": "path",
+                                }
+                            },
+                            "parameterOrder": ["name"],
+                            "supportsMediaUpload": True,
+                            "mediaUpload": {
+                                "accept": ["text/plain"],
+                                "protocols": {
+                                    "simple": {
+                                        "multipart": True,
+                                        "path": "/upload/custom/v1/items/{+name}",
+                                    }
+                                },
+                            },
+                        },
+                    }
+                }
+            },
+        }
+        custom = build_from_document(doc, http=HttpMock(None, {"status": "200"}))
+        for bad_id in (".", "..", "..;x", "a\\b", "a\x00b"):
+            with self.assertRaises(ValueError):
+                custom.items().get(itemId=bad_id)
+
+        # Query parameters are not restricted by path validation.
+        ok_req = custom.items().get(itemId="safe-id", q="a/../b\\c")
+        self.assertIn("/items/safe-id/meta?", ok_req.uri)
+
+        # Media upload branch (mediaPathUrl) enforces identical validation.
+        upload = MediaIoBaseUpload(
+            io.BytesIO(b"hello"), mimetype="text/plain", resumable=False
+        )
+        with self.assertRaises(ValueError):
+            custom.items().upload(name="buckets/b/../other", media_body=upload)
+        ok_upload_req = custom.items().upload(
+            name="buckets/b/obj", media_body=upload
+        )
+        self.assertIn("/upload/custom/v1/items/buckets/b/obj", ok_upload_req.uri)
+
     def _check_query_types(self, request):
         parsed = urllib.parse.urlparse(request.uri)
         q = urllib.parse.parse_qs(parsed.query)
