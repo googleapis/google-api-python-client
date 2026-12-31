@@ -689,20 +689,6 @@ def build_from_document(
                 client_cert_to_use = mtls.default_client_encrypted_cert_source(
                     adc_cert_path, adc_key_path
                 )
-        if client_cert_to_use:
-            cert_path, key_path, passphrase = client_cert_to_use()
-
-            # The http object we built could be google_auth_httplib2.AuthorizedHttp
-            # or httplib2.Http. In the first case we need to extract the wrapped
-            # httplib2.Http object from google_auth_httplib2.AuthorizedHttp.
-            http_channel = (
-                http.http
-                if google_auth_httplib2
-                and isinstance(http, google_auth_httplib2.AuthorizedHttp)
-                else http
-            )
-            http_channel.add_certificate(key_path, cert_path, "", passphrase)
-
         # If user doesn't provide api endpoint via client options, decide which
         # api endpoint to use.
         if "mtlsRootUrl" in service and (
@@ -728,6 +714,25 @@ def build_from_document(
                         f"mTLS is not supported in any universe other than {DEFAULT_UNIVERSE}."
                     )
                 base = mtls_endpoint
+
+        if client_cert_to_use:
+            parsed_base = urllib.parse.urlsplit(base)
+            cert_domain = parsed_base.netloc.lower()
+            if parsed_base.scheme.lower() == "https" and cert_domain:
+                cert_path, key_path, passphrase = client_cert_to_use()
+
+                # The http object we built could be google_auth_httplib2.AuthorizedHttp
+                # or httplib2.Http. In the first case we need to extract the wrapped
+                # httplib2.Http object from google_auth_httplib2.AuthorizedHttp.
+                http_channel = (
+                    http.http
+                    if google_auth_httplib2
+                    and isinstance(http, google_auth_httplib2.AuthorizedHttp)
+                    else http
+                )
+                http_channel.add_certificate(
+                    key_path, cert_path, cert_domain, passphrase
+                )
     else:
         # Check google-api-core >= 2.18.0 if credentials' universe != "googleapis.com".
         http_credentials = _auth.get_credentials_from_http(http)
