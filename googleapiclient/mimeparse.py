@@ -71,15 +71,13 @@ def parse_media_range(range):
     necessary.
     """
     (type, subtype, params) = parse_mime_type(range)
-    if (
-        "q" not in params
-        or not params["q"]
-        or not float(params["q"])
-        or float(params["q"]) > 1
-        or float(params["q"]) < 0
-    ):
+    try:
+        q = float(params["q"])
+    except (KeyError, ValueError):
         params["q"] = "1"
-
+    else:
+        if not (0 <= q <= 1):
+            params["q"] = "1"
     return (type, subtype, params)
 
 
